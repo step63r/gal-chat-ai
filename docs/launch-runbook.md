@@ -5,7 +5,7 @@
 この手順書は、運営者（リポジトリの持ち主）が自分で実行するためのものです。**Claude Code は、ここに書いた本番の操作を実行しません**（本番環境・AWS・Stripe の本番は、運営者の操作に限る。CLAUDE.md 0章）。
 
 - コマンドは PowerShell 7 で、リポジトリの直下で実行します。
-- `<...>` は自分の値に置き換えます（例：`<本番ドメイン>` → `chat.example.com`）。
+- `<...>` は自分の値に置き換えます（例：`<自分のメールアドレス>`）。本番のドメインは `gal-chat.jp`（1.1）。
 - 【要確認】は、実行の前に公式のドキュメントや画面で確かめる箇所です。
 - 本番の Worker の名前は `gal-chat-ai-production` になります（`--env production` のとき、wrangler が名前に環境名を付けるため）。
 
@@ -23,16 +23,19 @@
 
 ## 1. Cloudflare の準備
 
-### 1.1 本番のドメイン
+### 1.1 本番のドメイン（`gal-chat.jp`）
 
-1. Cloudflare で管理しているドメインのうち、公開に使うホスト名を決める（例：`chat.example.com`）。
-2. `wrangler.jsonc` の `env.production` に、カスタムドメインを足す（`workers_dev` は false のまま）。
+公開には、新しく取得する `gal-chat.jp` を使い、DNS は Cloudflare で管理する（2026-12-19 に運営者が決定。取得の手続き中）。アプリは、ドメインの直下（`https://gal-chat.jp`）で公開する前提で書いている。`www` やサブドメインで公開する場合は、この手順書の `gal-chat.jp` を読み替える。
+
+1. **ドメインを Cloudflare に追加する**：発行されたら、Cloudflare のダッシュボードで `gal-chat.jp` を追加し、表示された2つのネームサーバを、取得した事業者（レジストラ）の管理画面で設定する。【要確認：レジストラで DNSSEC が有効なら、ネームサーバを変える前に無効にする必要があるか】
+2. **有効になるのを待つ**：ダッシュボードで、ドメインの状態が「有効（Active）」になるまで待つ（ネームサーバの切り替えの反映には時間がかかることがある）。Worker のカスタムドメイン（手順3）と、SES のドメインの確認（2章）は、そのあとに行う。【要確認：カスタムドメインには、同じアカウントで有効になっているゾーンが要るか】
+3. `wrangler.jsonc` の `env.production` に、カスタムドメインを足す（`workers_dev` は false のまま）。
 
    ```jsonc
-   "routes": [{ "pattern": "<本番ドメイン>", "custom_domain": true }],
+   "routes": [{ "pattern": "gal-chat.jp", "custom_domain": true }],
    ```
 
-3. `env.production.vars.APP_ORIGIN` を `https://<本番ドメイン>` にする（末尾のスラッシュなし）。ログインリンクと、CSRF 対策の Origin の照合に使う値です。
+4. `env.production.vars.APP_ORIGIN` を `https://gal-chat.jp` にする（末尾のスラッシュなし）。ログインリンクと、CSRF 対策の Origin の照合に使う値です。
 
 ### 1.2 本番の D1
 
@@ -54,7 +57,7 @@ npx wrangler d1 migrations list DB --remote --env production   # 未適用が0�
 
 ### 1.3 Turnstile（本物のウィジェット）
 
-1. Cloudflare のダッシュボードの Turnstile で、ウィジェットを作る。ホスト名は `<本番ドメイン>` だけにする。
+1. Cloudflare のダッシュボードの Turnstile で、ウィジェットを作る。ホスト名は `gal-chat.jp` だけにする。
 2. 表示されたサイトキー（公開してよい値）を、`wrangler.jsonc` の `env.production.vars.TURNSTILE_SITE_KEY`（今は `REPLACE-ME`）に入れる。
 3. シークレットキーは 4章で登録する。
 
@@ -64,8 +67,8 @@ npx wrangler d1 migrations list DB --remote --env production   # 未適用が0�
 
 AWS の操作は、運営者が AWS のコンソールで行います。
 
-1. **送信元のドメインを確認する**：SES（リージョンは `ap-northeast-1`）の「Identities」で `<本番ドメイン>`（または送信用のドメイン）を作り、表示された DKIM のレコードを Cloudflare の DNS に登録する。【要確認：SPF・DMARC のレコード】
-2. **送信元のアドレスを決める**：`wrangler.jsonc` の `env.production.vars.SES_FROM` を、`GAL Chat AI <no-reply@<確認したドメイン>>` にする。
+1. **送信元のドメインを確認する**：SES（リージョンは `ap-northeast-1`）の「Identities」で `gal-chat.jp` を作り、表示された DKIM のレコードを Cloudflare の DNS に登録する。【要確認：SPF・DMARC のレコード】
+2. **送信元のアドレスを決める**：`wrangler.jsonc` の `env.production.vars.SES_FROM` を、`GAL Chat AI <no-reply@gal-chat.jp>` にする。
 3. **送信だけを許した IAM ユーザを作る**：アクセスキーを発行し、次のポリシーだけを付ける。【要確認：SES v2 の SendEmail が求めるリソース（ID の ARN のほかに、設定セットなどが要るか）】
 
    ```json
@@ -75,7 +78,7 @@ AWS の操作は、運営者が AWS のコンソールで行います。
        {
          "Effect": "Allow",
          "Action": "ses:SendEmail",
-         "Resource": "arn:aws:ses:ap-northeast-1:<AWS アカウント ID>:identity/<確認したドメイン>"
+         "Resource": "arn:aws:ses:ap-northeast-1:<AWS アカウント ID>:identity/gal-chat.jp"
        }
      ]
    }
@@ -166,7 +169,7 @@ D1 のマイグレーションは、コードを戻しても戻らない。マ�
 
 本番の環境でも、**9章の許可が出るまでは、テストモード（サンドボックス）のキーと Webhook だけを使う**。アプリは本番のキー（`sk_live_` / `rk_live_`）を設定されても Stripe を呼ばず、本番モードのイベント（`livemode: true`）も拒否する。
 
-1. Stripe のダッシュボード（サンドボックス）で、Webhook の送り先を `https://<本番ドメイン>/api/stripe/webhook` で作る。受け取るイベントは、M5 で決めたもの（`checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.expired`、`charge.refunded`、`charge.dispute.created`。`src/billing/webhook-route.ts` が処理するもの）。
+1. Stripe のダッシュボード（サンドボックス）で、Webhook の送り先を `https://gal-chat.jp/api/stripe/webhook` で作る。受け取るイベントは、M5 で決めたもの（`checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.expired`、`charge.refunded`、`charge.dispute.created`。`src/billing/webhook-route.ts` が処理するもの）。
 2. 表示された署名シークレットを、4章の `STRIPE_WEBHOOK_SECRET` に登録する。
 
 ---
@@ -190,7 +193,7 @@ npx wrangler d1 execute DB --remote --env production --command "SELECT email, ro
 npx wrangler tail gal-chat-ai-production
 ```
 
-- [ ] `https://<本番ドメイン>/login` で、チェック2つと Turnstile を通してログインリンクを送り、SES からメールが届く
+- [ ] `https://gal-chat.jp/login` で、チェック2つと Turnstile を通してログインリンクを送り、SES からメールが届く
 - [ ] リンクでログインでき、残高が10（無償配布）になる。購入画面に有効期限の一覧が出る
 - [ ] 会話ができ、返答がキャラの口調で返る。残高が1減る
 - [ ] 購入画面から、Stripe のテストカードで購入できる（実際の請求はない）。付与と有効期限の一覧を確かめる

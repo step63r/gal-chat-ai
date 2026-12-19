@@ -181,7 +181,7 @@ CLAUDE.md 7章・10章の9。**この文書は法的な助言ではない。** �
 - 法務のページへのリンク、登録時の同意（2章）
 
 ユーザに行ってもらう作業（手順書にまとめる）
-1. 本番のドメインを決め、Worker のカスタムドメインにする（`workers_dev` は false のまま）
+1. 本番のドメイン（`gal-chat.jp`。新規に取得し、DNS は Cloudflare で管理する）を、Worker のカスタムドメインにする（`workers_dev` は false のまま）
 2. 本番の D1 を作り、マイグレーションを適用する（`wrangler d1 create`、`wrangler d1 migrations apply DB --remote`）
 3. シークレットを登録する（`wrangler secret put`）：`ANTHROPIC_API_KEY`（本番用、月の上限つき）、`HISTORY_SIGNING_KEY`、`IP_HASH_KEY`、`TURNSTILE_SECRET_KEY`、メールの送信のキー。**開発用とは別の値にする**
 4. 本物の Turnstile のウィジェットを作り、サイトキーとシークレットを設定する（hostname を本番のドメインにする）
