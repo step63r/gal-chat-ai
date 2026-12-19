@@ -126,6 +126,43 @@ button.small {
   margin-bottom: 0.5rem;
 }
 
+/* 狭い画面では、会話の領域を残すよう小さく上に置く */
+.character img {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 28vh;
+}
+
+/* 広い画面では、立ち絵を左の列に固定し、会話を右の列に流す */
+@media (min-width: 960px) {
+  main.chat {
+    max-width: 64rem;
+    display: grid;
+    grid-template-columns: 20rem 1fr;
+    grid-template-rows: auto 1fr;
+    column-gap: 1.5rem;
+  }
+
+  main.chat .character {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 6rem;
+    align-self: start;
+  }
+
+  main.chat .character img {
+    max-height: calc(100vh - 8rem);
+  }
+
+  main.chat .messages,
+  main.chat .composer {
+    grid-column: 2;
+  }
+}
+
 .messages {
   list-style: none;
   margin: 0;

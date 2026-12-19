@@ -20,3 +20,6 @@ redteam-results/
 
 # 画面のビルド結果（scripts/build-web.mjs が web/ から作る）
 public/js/
+
+assets/*/**
+!assets/images/.gitkeep

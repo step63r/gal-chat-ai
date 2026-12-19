@@ -22,7 +22,8 @@
   </header>
   <main class="chat">
     <section id="character" class="character" aria-label="キャラクター">
-      <p class="muted">（キャラクターの画像は準備中です）</p>
+      <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする -->
+      <img src="/media/character.png" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
     </section>
     <ol id="messages" class="messages" aria-live="polite"></ol>
     <form id="chat-form" class="composer">
