@@ -96,6 +96,10 @@ export const createStripeGateway = (secretKey: string): StripeGateway => {
           metadata: { requestId: p.requestId, userId: p.userId, packId: p.pack.id },
           customer_email: p.email,
           allowed_payment_method_types: ['card'],
+          // Managed Payments（Stripe が販売者になる仕組み）は、アカウントによっては既定で有効で、
+          // 有効だと allowed_payment_method_types を使えない。販売者を誰にするかは税・特商法の表記に関わる
+          // 判断なので（M9 で確認）、それまでは承認済みの設計どおり、自分が販売者でカードだけの形にする
+          managed_payments: { enabled: false },
           expires_at: p.expiresAt,
           success_url: p.successUrl,
           cancel_url: p.cancelUrl,

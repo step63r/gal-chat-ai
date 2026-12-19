@@ -113,7 +113,7 @@ Stripe API の呼び出しは、LLM と同じく1つのモジュール（`src/bi
 | `metadata` | `{ userId, packId }` | 調査用。**付与の判断には使わない**（付与は自分の DB の行を正とする） |
 | `customer_email` | ユーザのメールアドレス | 領収書の送り先として入力の手間を省く |
 | `allowed_payment_method_types` | `['card']` | 決めてほしいこと #3 |
-| `expires_at` | 作成から30分後 | 放置されたセッションを早く片付ける |
+| `expires_at` | 作成から35分後 | 放置されたセッションを早く片付ける（Stripe の下限は30分。届くまでの時間で下限を割らないよう余裕を持たせる） |
 | `success_url` | `${APP_ORIGIN}/billing/success?session_id={CHECKOUT_SESSION_ID}` | Host ヘッダではなく設定値から作る（M4 と同じ理由） |
 | `cancel_url` | `${APP_ORIGIN}/billing/cancel` | |
 | ヘッダ `Idempotency-Key` | `requestId` | 二度押しや再送で、セッションが二重にできないようにする |
@@ -266,6 +266,7 @@ batch([
 | 払戻し | 事業を廃止するときなどに払戻しの義務が生じる（法第20条第1項） | 運営者の判断による返金（6章）が許されるかは未確認 |
 | 特定商取引法に基づく表記、利用規約、プライバシーポリシー | — | M9 で作成 |
 | 消費税・インボイス、総額表示 | — | M9 で確認 |
+| Stripe の Managed Payments（Stripe が販売者になる仕組み） | 開発用の Stripe アカウントでは既定で有効になっていた。有効だと `allowed_payment_method_types` を使えない（2026-12-19、Stripe API のエラーで確認） | 現在はセッションごとに `managed_payments: { enabled: false }` を指定し、承認済みの設計（自社が販売者、カードだけ）にしている。使うかどうかは、税・特商法の表記とあわせて M9 で判断する |
 | 未成年の購入 | — | 対象年齢を決めるときに確認 |
 | Stripe の利用規約 | 全年齢向けの現段階では、特に問題は見つかっていない | R-18 の展開時は別途確認（CLAUDE.md 7章） |
 

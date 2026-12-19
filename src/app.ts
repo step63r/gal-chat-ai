@@ -1,14 +1,19 @@
 import { Hono } from 'hono';
 import { type AuthEnv, createAuthRoute } from './auth/route';
 import { type AuthVariables, loadSession } from './auth/session';
+import { type BillingEnv, type BillingRouteDeps, createBillingRoute } from './billing/route';
+import { gatewayFromEnv } from './billing/stripe';
 import { type WebhookEnv, createStripeWebhookRoute } from './billing/webhook-route';
 import { type ChatEnv, type ChatRouteDeps, createChatRoute } from './chat/route';
 import { requestGuard } from './lib/request-guard';
 import { providerFromEnv } from './llm';
 
-export type AppEnv = Env & ChatEnv & AuthEnv & WebhookEnv;
+export type AppEnv = Env & ChatEnv & AuthEnv & WebhookEnv & BillingEnv;
 
-export const createApp = (deps: ChatRouteDeps = { getProvider: providerFromEnv }) => {
+// 外部サービス（LLM、Stripe）はテストで差し替えられるようにする
+export type AppDeps = ChatRouteDeps & Partial<BillingRouteDeps>;
+
+export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   const app = new Hono<{ Bindings: AppEnv; Variables: AuthVariables }>();
 
   // Stripe の Webhook はブラウザからではなく Stripe から届き、署名で認証する（billing/webhook-route.ts）
@@ -19,6 +24,7 @@ export const createApp = (deps: ChatRouteDeps = { getProvider: providerFromEnv }
   app.route('/api', createAuthRoute());
   app.route('/api/chat', createChatRoute(deps));
   app.route('/api/stripe', createStripeWebhookRoute());
+  app.route('/api/billing', createBillingRoute({ getStripe: deps.getStripe ?? gatewayFromEnv }));
 
   // 未定義の API はアセット側にフォールバックさせず、JSON の 404 を返す。
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
