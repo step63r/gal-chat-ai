@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "cf-typegen": "wrangler types --strict-vars=false",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "redteam": "vitest run --config vitest.redteam.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

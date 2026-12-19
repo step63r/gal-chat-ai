@@ -1,5 +1,5 @@
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [
@@ -13,5 +13,7 @@ export default defineConfig({
   ],
   test: {
     setupFiles: ['./test/setup/apply-migrations.ts'],
+    // 実 API を呼ぶレッドチームテストは、vitest.redteam.config.ts（npm run redteam）で別に実行する
+    exclude: [...configDefaults.exclude, 'test/redteam/**/*.live.test.ts'],
   },
 });
