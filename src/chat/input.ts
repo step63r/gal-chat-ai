@@ -8,12 +8,23 @@ export type InputError =
   | 'invalid_history'
   | 'history_too_large';
 
-export type ParseResult = { ok: true; message: string; history: ChatTurn[] } | { ok: false; error: InputError };
+export type ParseResult =
+  | {
+      ok: true;
+      message: string;
+      history: ChatTurn[];
+      /** history の往復ごと（i 番目の user と assistant の組）の署名。検証は呼び出し側で行う */
+      signatures: string[];
+    }
+  | { ok: false; error: InputError };
 
 // 改行とタブ以外の制御文字を除く。表示崩れや、ログ・画面側での予期しない解釈を避けるため
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
-const normalize = (s: string): string => s.replace(/\r\n?/g, '\n').replace(CONTROL_CHARS, '');
+/** 入力の正規化。署名の対象もこの形にそろえるので、署名する側と検証する側で必ず同じ関数を使う */
+export const canonicalize = (s: string): string => s.replace(/\r\n?/g, '\n').replace(CONTROL_CHARS, '').trim();
+
+const MAX_SIGNATURE_LENGTH = 128;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -24,7 +35,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 export const parseChatInput = (body: unknown): ParseResult => {
   if (!isRecord(body) || typeof body.message !== 'string') return { ok: false, error: 'invalid_body' };
 
-  const message = normalize(body.message).trim();
+  const message = canonicalize(body.message);
   if (message.length === 0) return { ok: false, error: 'empty_message' };
   if (message.length > chatLimits.maxInputChars) return { ok: false, error: 'message_too_long' };
 
@@ -33,18 +44,25 @@ export const parseChatInput = (body: unknown): ParseResult => {
   if (rawHistory.length > chatLimits.maxHistoryItemsAccepted) return { ok: false, error: 'history_too_large' };
 
   const history: ChatTurn[] = [];
+  const signatures: string[] = [];
   for (const [i, item] of rawHistory.entries()) {
     if (!isRecord(item) || typeof item.content !== 'string') return { ok: false, error: 'invalid_history' };
     const expectedRole = i % 2 === 0 ? 'user' : 'assistant';
     if (item.role !== expectedRole) return { ok: false, error: 'invalid_history' };
-    const content = normalize(item.content).trim();
+    const content = canonicalize(item.content);
     if (content.length === 0) return { ok: false, error: 'invalid_history' };
     if (content.length > chatLimits.maxHistoryItemChars) return { ok: false, error: 'history_too_large' };
+    if (expectedRole === 'assistant') {
+      if (typeof item.sig !== 'string' || item.sig.length === 0 || item.sig.length > MAX_SIGNATURE_LENGTH) {
+        return { ok: false, error: 'invalid_history' };
+      }
+      signatures.push(item.sig);
+    }
     history.push({ role: expectedRole, content });
   }
   if (history.length % 2 !== 0) return { ok: false, error: 'invalid_history' };
 
-  return { ok: true, message, history };
+  return { ok: true, message, history, signatures };
 };
 
 /**

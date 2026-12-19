@@ -3,6 +3,10 @@
 # Stripe は必ずテストモードのキー（sk_test_ / whsec_）を使う。
 
 ANTHROPIC_API_KEY=
+# 会話履歴の署名鍵（32文字以上のランダム文字列）。PowerShell で生成する例：
+#   [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+# 変えると、それまでの会話の履歴は検証に通らなくなる。
+HISTORY_SIGNING_KEY=
 
 # wrangler.jsonc の vars をローカルだけ上書きする（非シークレット）。
 # LLM_PROVIDER=anthropic で実 API を呼ぶ（課金あり）。未指定なら mock。

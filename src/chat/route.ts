@@ -4,12 +4,15 @@ import { streamSSE } from 'hono/streaming';
 import { llmConfig } from '../config/llm';
 import { createCanaryGuard } from '../llm/canary';
 import { LlmError, type LlmEnv, type LlmProvider, type StopReason, type Usage } from '../llm';
-import { buildMessages, parseChatInput } from './input';
+import { buildMessages, canonicalize, parseChatInput } from './input';
 import { renderSystemPrompt, systemPromptCanary } from './prompt';
+import { isUsableSigningKey, signTurn, verifyTurn } from './signature';
 
 export type ChatEnv = LlmEnv & {
   /** "true" のときだけ認証なしのチャットを許可する。認証（マイルストーン4）ができるまでのローカル開発用 */
   DEV_UNAUTHENTICATED_CHAT?: string;
+  /** 履歴の assistant 発言に付ける HMAC 署名の鍵（シークレット、32文字以上） */
+  HISTORY_SIGNING_KEY?: string;
 };
 
 export interface ChatRouteDeps {
@@ -43,10 +46,19 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
     const input = parseChatInput(body);
     if (!input.ok) return c.json({ error: input.error }, 400);
 
+    const signingKey = c.env.HISTORY_SIGNING_KEY;
     const provider = deps.getProvider(c.env);
-    if (!provider) {
-      console.error(JSON.stringify({ event: 'chat_config_error' }));
+    if (!provider || !isUsableSigningKey(signingKey)) {
+      console.error(JSON.stringify({ event: 'chat_config_error', provider: !!provider, signingKey: false }));
       return c.json({ error: 'unavailable' }, 503);
+    }
+
+    for (const [i, sig] of input.signatures.entries()) {
+      const user = input.history[i * 2];
+      const assistant = input.history[i * 2 + 1];
+      if (!user || !assistant || !(await verifyTurn(signingKey, user.content, assistant.content, sig))) {
+        return c.json({ error: 'invalid_history_signature' }, 400);
+      }
     }
 
     const messages = buildMessages(input.history, input.message);
@@ -61,6 +73,8 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
       let stopReason: StopReason | undefined;
       let usage: Usage | undefined;
       let errorKind: string | undefined;
+      // クライアントに実際に流した文字列。署名はこれに対して付ける
+      let emitted = '';
 
       try {
         for await (const ev of provider.streamChat({
@@ -78,7 +92,10 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               await stream.writeSSE({ event: 'error', data: JSON.stringify({ code: 'blocked' }) });
               break;
             }
-            if (emit) await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: emit }) });
+            if (emit) {
+              emitted += emit;
+              await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: emit }) });
+            }
           } else {
             stopReason = ev.stopReason;
             usage = ev.usage;
@@ -86,8 +103,14 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
         }
         if (status === 'ok') {
           const rest = guard.flush();
-          if (rest) await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: rest }) });
-          await stream.writeSSE({ event: 'done', data: JSON.stringify({ stopReason: stopReason ?? 'other' }) });
+          if (rest) {
+            emitted += rest;
+            await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: rest }) });
+          }
+          // 次のリクエストで、この返答を履歴として送るときに sig として付けてもらう。
+          // 本文が空（refusal で何も出なかった等）なら、履歴に残せないので署名しない
+          const sig = canonicalize(emitted) ? await signTurn(signingKey, input.message, emitted) : undefined;
+          await stream.writeSSE({ event: 'done', data: JSON.stringify({ stopReason: stopReason ?? 'other', sig }) });
         }
       } catch (err) {
         if (stream.aborted) {
