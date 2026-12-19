@@ -1,6 +1,6 @@
 # ローカル開発用シークレットの雛形。このファイルを .dev.vars にコピーして値を入れる。
 # .dev.vars はコミットしない（.gitignore 済み）。デプロイ先では `wrangler secret put` を使う。
-# Stripe は必ずテストモードのキー（sk_test_ / whsec_）を使う。
+# Stripe は必ずテストモードのキー（sk_test_ / rk_test_ / whsec_）を使う。
 
 ANTHROPIC_API_KEY=
 # 会話履歴の署名鍵（32文字以上のランダム文字列）。PowerShell で生成する例：
@@ -11,7 +11,10 @@ HISTORY_SIGNING_KEY=
 # wrangler.jsonc の vars をローカルだけ上書きする（非シークレット）。
 # LLM_PROVIDER=anthropic で実 API を呼ぶ（課金あり）。未指定なら mock。
 # LLM_PROVIDER=anthropic
+# Stripe はテストモード（サンドボックス）のキーだけを使う。sk_live_ / rk_live_ を入れると、アプリは Stripe を呼ばずに 503 を返す。
+# 推奨は、Checkout Sessions の権限だけを付けた制限付きキー（rk_test_...）。
 STRIPE_SECRET_KEY=
+# ローカルでは `stripe listen --forward-to localhost:8787/api/stripe/webhook` が表示する whsec_... を入れる。
 STRIPE_WEBHOOK_SECRET=
 TURNSTILE_SECRET_KEY=
 EMAIL_API_KEY=
