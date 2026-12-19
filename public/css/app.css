@@ -214,3 +214,10 @@ button.small {
   font-size: 1.125rem;
   font-weight: bold;
 }
+
+/* 設定 */
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

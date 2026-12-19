@@ -11,8 +11,9 @@ import { securityHeaders } from './lib/security-headers';
 import { apiSecurityHeaders } from './config/security';
 import { supportCategoryLabels, supportConfig } from './config/support';
 import { providerFromEnv } from './llm';
+import { type SettingsEnv, createSettingsRoute } from './settings/route';
 
-export type AppEnv = Env & ChatEnv & AuthEnv & WebhookEnv & BillingEnv;
+export type AppEnv = Env & ChatEnv & AuthEnv & WebhookEnv & BillingEnv & SettingsEnv;
 
 // 外部サービス（LLM、Stripe、Turnstile）はテストで差し替えられるようにする
 export type AppDeps = ChatRouteDeps & Partial<BillingRouteDeps> & Partial<AuthRouteDeps>;
@@ -37,6 +38,7 @@ export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   );
   app.route('/api', createAuthRoute({ verifyTurnstile: deps.verifyTurnstile ?? verifyTurnstile }));
   app.route('/api/chat', createChatRoute(deps));
+  app.route('/api/settings', createSettingsRoute());
   app.route('/api/stripe', createStripeWebhookRoute());
   app.route('/api/billing', createBillingRoute({ getStripe: deps.getStripe ?? gatewayFromEnv }));
 

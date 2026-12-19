@@ -11,6 +11,8 @@ export interface SessionUser {
   id: string;
   email: string;
   role: Role;
+  /** ユーザが設定した呼び名。NULL なら既定の呼び名を使う */
+  userName: string | null;
 }
 
 export type AuthVariables = { user?: SessionUser };
@@ -53,7 +55,7 @@ export const loadSession: MiddlewareHandler<{ Bindings: { DB: D1Database }; Vari
   const token = getCookie(c, COOKIE_NAME, 'host');
   if (token && token.length <= 128) {
     const user = await c.env.DB.prepare(
-      `SELECT u.id, u.email, u.role
+      `SELECT u.id, u.email, u.role, u.user_name AS userName
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND u.status = 'active'`,
     )

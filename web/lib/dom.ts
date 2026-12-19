@@ -23,7 +23,6 @@ export const postJson = (url: string, body: unknown): Promise<Response> =>
 export interface Me {
   email: string;
   balance: number;
-  userName?: string | null;
 }
 
 /** ログインしていなければ null */

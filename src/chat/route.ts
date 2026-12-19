@@ -8,7 +8,7 @@ import { completeChat, refundChat, reserveChat } from '../credits/ledger';
 import { type LeakReason, createOutputGuard } from '../llm/output-guard';
 import { LlmError, type LlmEnv, type LlmProvider, type StopReason, type Usage } from '../llm';
 import { buildMessages, canonicalize, parseChatInput } from './input';
-import { renderSystemPrompt, systemPromptCanary } from './prompt';
+import { isValidUserName, renderSystemPrompt, systemPromptCanary } from './prompt';
 import { isUsableSigningKey, signTurn, verifyTurn } from './signature';
 
 export type ChatEnv = LlmEnv & {
@@ -98,7 +98,13 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
       }
 
       const messages = buildMessages(input.history, input.message);
-      const system = renderSystemPrompt();
+      // 呼び名は保存するときに検証済みだが、DB の値が不正でも会話は止めず、既定の呼び名で続ける
+      let userName: string | undefined;
+      if (user.userName !== null) {
+        if (isValidUserName(user.userName)) userName = user.userName;
+        else console.error(JSON.stringify({ event: 'invalid_stored_user_name', userId: user.id }));
+      }
+      const system = renderSystemPrompt(userName);
       const startedAt = Date.now();
       const upstream = new AbortController();
       const db = c.env.DB;

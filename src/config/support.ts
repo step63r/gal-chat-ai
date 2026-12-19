@@ -1,9 +1,10 @@
 // 重い相談のときに案内する公的な相談窓口（CLAUDE.md 6章）。
 // 名称・番号・受付時間は、各窓口の公式ページに書かれているとおりに写す（記憶で書かない）。
 // モデルには番号を書かせず、画面の「相談窓口」から、この一覧を見てもらう（番号の誤りを防ぐため）。
+// 例外は、誤りようのない 119 だけ（命に関わる緊急のときに、画面を開く手間をかけさせないため）。
 // 番号や受付時間は変わることがあるので、公開前と、その後も定期的に source を開いて確認し直す。
 
-export type SupportCategory = 'kokoro' | 'abuse' | 'dv' | 'legal' | 'consumer' | 'debt';
+export type SupportCategory = 'emergency' | 'kokoro' | 'abuse' | 'dv' | 'legal' | 'consumer' | 'debt';
 
 export interface SupportContact {
   category: SupportCategory;
@@ -19,7 +20,9 @@ export interface SupportContact {
   source: string;
 }
 
+// 画面にはこの順に並べる。命に関わる緊急の番号を先頭にする
 export const supportCategoryLabels: Record<SupportCategory, string> = {
+  emergency: '火事・急な病気やけが（緊急）',
   kokoro: 'こころの悩み・死にたい気持ち',
   abuse: '子どもへの虐待',
   dv: '配偶者などからの暴力（DV）',
@@ -33,6 +36,14 @@ const MHLW_TEL = 'https://www.mhlw.go.jp/mamorouyokokoro/soudan/tel/';
 export const supportConfig = {
   checkedAt: '2026-12-19',
   contacts: [
+    {
+      category: 'emergency',
+      name: '119番（消防・救急）',
+      phone: '119',
+      note: '火事のときや、急な病気・けがで救急車が必要なとき。かけると「火事ですか、救急ですか」と聞かれます。',
+      url: 'https://www.fdma.go.jp/publication/materials/post11.html',
+      source: 'https://www.fdma.go.jp/publication/materials/post11.html',
+    },
     {
       category: 'kokoro',
       name: '#いのちSOS',
