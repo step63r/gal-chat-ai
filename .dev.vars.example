@@ -23,4 +23,10 @@ TURNSTILE_SECRET_KEY=
 # IP アドレスのハッシュの鍵（32文字以上のランダム文字列）。生成方法は HISTORY_SIGNING_KEY と同じ。
 # 変えると、それまでの IP ごとの回数は数え直しになる。未設定なら、ログインは 503 になる。
 IP_HASH_KEY=
-EMAIL_API_KEY=
+# ローカルでは MAILER=log（リンクをログに出す）なので不要。SES で実際に送るときだけ使う。
+# ses:SendEmail だけを許可した IAM ユーザのアクセスキー。SES_REGION と SES_FROM も .dev.vars で上書きする。
+# MAILER=ses
+# SES_REGION=ap-northeast-1
+# SES_FROM=
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=

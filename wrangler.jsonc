@@ -35,5 +35,37 @@
     "binding": "ASSETS",
     // API だけ Worker を通し、静的ファイルは Worker を起動せずに配信する（呼び出し回数と課金を抑える）。
     "run_worker_first": ["/api/*"]
+  },
+  // 本番用の設定（`--env production` のときだけ使う）。まだデプロイしない（ユーザの許可後）。
+  // REPLACE-ME の値は、公開の手順書（docs/launch-runbook.md）に沿って差し替える。差し替えないままでは動かない値にしてある。
+  // vars と D1 は環境ごとに引き継がれないので、ここで全部書く（開発用の mock・log・テスト用のキーを本番に持ち込まないため）。
+  // シークレット（ANTHROPIC_API_KEY、HISTORY_SIGNING_KEY、IP_HASH_KEY、TURNSTILE_SECRET_KEY、STRIPE_*、AWS_*）は
+  // `wrangler secret put <名前> --env production` で入れる。
+  "env": {
+    "production": {
+      "workers_dev": false,
+      "vars": {
+        "LLM_PROVIDER": "anthropic",
+        "APP_ORIGIN": "https://REPLACE-ME.invalid",
+        "MAILER": "ses",
+        "SES_REGION": "ap-northeast-1",
+        "SES_FROM": "GAL Chat AI <no-reply@REPLACE-ME.invalid>",
+        "TURNSTILE_SITE_KEY": "REPLACE-ME"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "gal-chat-ai-production",
+          "database_id": "REPLACE-ME",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "triggers": { "crons": ["0 18 * * *"] },
+      "assets": {
+        "directory": "./public/",
+        "binding": "ASSETS",
+        "run_worker_first": ["/api/*"]
+      }
+    }
   }
 }
