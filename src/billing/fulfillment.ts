@@ -1,3 +1,4 @@
+import { expiresAtFor } from '../credits/expiry';
 import { randomToken } from '../lib/crypto';
 import { findCheckoutForSession } from './checkouts';
 
@@ -54,6 +55,14 @@ export const fulfillCheckout = async (db: D1Database, p: FulfillParams): Promise
           WHERE user_id = (SELECT user_id FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2)`,
       )
       .bind(row.id, token),
+    // 期限は付与した時刻から数える（docs/design/m9c-credit-expiry.md 3.2）
+    db
+      .prepare(
+        `INSERT INTO credit_lots (id, user_id, source, granted, remaining, expires_at, created_at)
+         SELECT 'purchase:' || id, user_id, 'purchase', credits, credits, ?3, ?4
+           FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2`,
+      )
+      .bind(row.id, token, expiresAtFor(p.now), p.now),
   ]);
   return results[0]?.meta.changes === 1 ? 'granted' : 'already';
 };
@@ -66,41 +75,113 @@ const findPaidByPaymentIntent = (db: D1Database, paymentIntent: string) =>
     .bind(paymentIntent)
     .first<{ id: string; credits: number; amount: number }>();
 
+/** 差し引きの batch を作り直す回数の上限。読んでから書くまでに、会話の予約などで状態が変わった場合に備える */
+const REVOKE_ATTEMPTS = 3;
+
+interface LotRow {
+  id: string;
+  remaining: number;
+}
+
 /**
  * 差し引くべき累計を target にする。前回までの累計との差分だけを、残高0を下限に差し引き、
- * 足りない分は unrecovered_credits に記録する（残高の CHECK (balance >= 0) を崩さないため。決定事項 #4）。
+ * 足りない分は unrecovered_credits に記録する（残高の CHECK (balance >= 0) を崩さないため。M5 の決定事項 #4）。
  * 累計で扱うので、イベントが重複しても、届く順序が入れ替わっても、結果は同じになる。
+ *
+ * どのロットから引くかを先に計算し、その計画を1つの batch で実行する（docs/design/m9c-credit-expiry.md 3.4）。
+ * 引く順番は、その購入のロット → 残りのロットを期限の近い順（失効しそうな分から先に引くほうが利用者に有利）。
+ * 1文目は「前回までの累計が読んだ値と同じ」ときだけ行に当たり、後続の文はその試行の finalize_token が一致するときだけ動く。
+ * 読んでから書くまでにロットや残高が減っていたら CHECK 違反で batch 全体が巻き戻るので、読み直してやり直す。
+ * extra は、差し引く量がなくても必ず実行したい文（チャージバックによる購入の停止）
  */
-const revokeTo = (db: D1Database, id: string, target: number, now: number) => {
-  const token = randomToken(16);
-  return [
-    // SQLite の UPDATE では、SET の右辺はすべて更新前の値で評価される（revoked_credits は前回までの累計）
-    db
+const revokeTo = async (
+  db: D1Database,
+  sessionId: string,
+  target: number,
+  now: number,
+  extra: D1PreparedStatement[] = [],
+): Promise<boolean> => {
+  for (let attempt = 1; ; attempt++) {
+    const session = await db
+      .prepare(`SELECT user_id AS userId, revoked_credits AS revoked FROM checkout_sessions WHERE id = ? AND status = 'paid'`)
+      .bind(sessionId)
+      .first<{ userId: string; revoked: number }>();
+    const need = session ? target - session.revoked : 0;
+    if (!session || need <= 0) {
+      if (extra.length > 0) await db.batch(extra);
+      return false;
+    }
+
+    const balance =
+      (
+        await db
+          .prepare(`SELECT balance FROM credit_balances WHERE user_id = ?`)
+          .bind(session.userId)
+          .first<{ balance: number }>()
+      )?.balance ?? 0;
+    const { results: lots } = await db
       .prepare(
-        `UPDATE checkout_sessions
-            SET finalize_token = ?2,
-                last_revoked = MIN((SELECT balance FROM credit_balances WHERE user_id = checkout_sessions.user_id), ?3 - revoked_credits),
-                unrecovered_credits = unrecovered_credits + (?3 - revoked_credits)
-                  - MIN((SELECT balance FROM credit_balances WHERE user_id = checkout_sessions.user_id), ?3 - revoked_credits),
-                revoked_credits = ?3
-          WHERE id = ?1 AND status = 'paid' AND revoked_credits < ?3`,
+        `SELECT id, remaining FROM credit_lots WHERE user_id = ?1 AND remaining > 0
+          ORDER BY (id = 'purchase:' || ?2) DESC, expires_at, created_at, id`,
       )
-      .bind(id, token, target),
-    db
-      .prepare(
-        `INSERT INTO credit_ledger (user_id, delta, reason, ref, created_at)
-         SELECT user_id, -last_revoked, 'purchase_revoke', id || ':' || revoked_credits, ?3
-           FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2 AND last_revoked > 0`,
-      )
-      .bind(id, token, now),
-    db
-      .prepare(
-        `UPDATE credit_balances
-            SET balance = balance - (SELECT last_revoked FROM checkout_sessions WHERE id = ?1)
-          WHERE user_id = (SELECT user_id FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2)`,
-      )
-      .bind(id, token),
-  ];
+      .bind(session.userId, sessionId)
+      .all<LotRow>();
+    const lotTotal = lots.reduce((sum, l) => sum + l.remaining, 0);
+    if (lotTotal !== balance) {
+      // 不変条件の崩れ。差し引きは少ない側に合わせて進め、調査できるよう記録する
+      console.error(JSON.stringify({ event: 'credit_lot_mismatch', userId: session.userId, balance, lotTotal }));
+    }
+    const take = Math.min(need, balance, lotTotal);
+    const plan: { id: string; amount: number }[] = [];
+    let left = take;
+    for (const lot of lots) {
+      if (left === 0) break;
+      const amount = Math.min(lot.remaining, left);
+      plan.push({ id: lot.id, amount });
+      left -= amount;
+    }
+
+    const token = randomToken(16);
+    const thisAttempt = `EXISTS (SELECT 1 FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2)`;
+    const statements = [
+      db
+        .prepare(
+          `UPDATE checkout_sessions
+              SET finalize_token = ?2, last_revoked = ?3, unrecovered_credits = unrecovered_credits + ?4, revoked_credits = ?5
+            WHERE id = ?1 AND status = 'paid' AND revoked_credits = ?6`,
+        )
+        .bind(sessionId, token, take, need - take, target, session.revoked),
+      ...plan.map((l) =>
+        db
+          .prepare(`UPDATE credit_lots SET remaining = remaining - ?3 WHERE id = ?4 AND ${thisAttempt}`)
+          .bind(sessionId, token, l.amount, l.id),
+      ),
+      db
+        .prepare(
+          `INSERT INTO credit_ledger (user_id, delta, reason, ref, created_at)
+           SELECT user_id, -last_revoked, 'purchase_revoke', id || ':' || revoked_credits, ?3
+             FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2 AND last_revoked > 0`,
+        )
+        .bind(sessionId, token, now),
+      db
+        .prepare(
+          `UPDATE credit_balances
+              SET balance = balance - (SELECT last_revoked FROM checkout_sessions WHERE id = ?1)
+            WHERE user_id = (SELECT user_id FROM checkout_sessions WHERE id = ?1 AND finalize_token = ?2)`,
+        )
+        .bind(sessionId, token),
+      ...extra,
+    ];
+    try {
+      const results = await db.batch(statements);
+      // 0行なら、読んだあとに別の差し引きが累計を進めていた。読み直して、まだ差分があれば続ける
+      if (results[0]?.meta.changes === 1) return true;
+    } catch (err) {
+      if (attempt >= REVOKE_ATTEMPTS) throw err;
+      continue;
+    }
+    if (attempt >= REVOKE_ATTEMPTS) return false;
+  }
 };
 
 /** 返金（charge.refunded）。amountRefunded は Stripe の charge.amount_refunded（返金済みの累計額） */
@@ -112,8 +193,7 @@ export const revokeForRefund = async (
   if (!row) return 'not_found';
   const refunded = Math.min(Math.max(p.amountRefunded, 0), row.amount);
   const target = Math.floor((row.credits * refunded) / row.amount);
-  const results = await db.batch(revokeTo(db, row.id, target, p.now));
-  return results[0]?.meta.changes === 1 ? 'revoked' : 'nothing';
+  return (await revokeTo(db, row.id, target, p.now)) ? 'revoked' : 'nothing';
 };
 
 /** チャージバック（charge.dispute.created）。全量を差し引き、以後の購入を止める */
@@ -123,16 +203,13 @@ export const revokeForDispute = async (
 ): Promise<RevokeResult> => {
   const row = await findPaidByPaymentIntent(db, p.paymentIntent);
   if (!row) return 'not_found';
-  const results = await db.batch([
-    ...revokeTo(db, row.id, row.credits, p.now),
-    db
-      .prepare(
-        `UPDATE users SET purchase_blocked_at = COALESCE(purchase_blocked_at, ?2)
-          WHERE id = (SELECT user_id FROM checkout_sessions WHERE id = ?1)`,
-      )
-      .bind(row.id, p.now),
-  ]);
-  return results[0]?.meta.changes === 1 ? 'revoked' : 'nothing';
+  const block = db
+    .prepare(
+      `UPDATE users SET purchase_blocked_at = COALESCE(purchase_blocked_at, ?2)
+        WHERE id = (SELECT user_id FROM checkout_sessions WHERE id = ?1)`,
+    )
+    .bind(row.id, p.now);
+  return (await revokeTo(db, row.id, row.credits, p.now, [block])) ? 'revoked' : 'nothing';
 };
 
 /** checkout.session.expired。記録の整理だけで、残高は動かさない */

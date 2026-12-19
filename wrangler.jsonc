@@ -26,8 +26,9 @@
       "migrations_dir": "migrations"
     }
   ],
-  // 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）。時刻は UTC（日本時間 03:00）
-  "triggers": { "crons": ["0 18 * * *"] },
+  // 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）は UTC 18:00（日本時間 03:00）。
+  // 期限を過ぎたクレジットの失効（src/credits/expiry.ts）は UTC 18:30。値は src/config/credits.ts の expireCron と合わせる
+  "triggers": { "crons": ["0 18 * * *", "30 18 * * *"] },
   // 画面の TypeScript（web/）を public/js/ にまとめる。wrangler dev / deploy のたびに実行される
   "build": { "command": "npm run build:web", "watch_dir": "web" },
   "assets": {
@@ -60,7 +61,7 @@
           "migrations_dir": "migrations"
         }
       ],
-      "triggers": { "crons": ["0 18 * * *"] },
+      "triggers": { "crons": ["0 18 * * *", "30 18 * * *"] },
       "assets": {
         "directory": "./public/",
         "binding": "ASSETS",

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { type AuthVariables, requireUser } from '../auth/session';
 import { billingConfig, findPack } from '../config/billing';
+import { expireLotsForUser } from '../credits/expiry';
 import { getBalance } from '../credits/ledger';
 import { attachStripeSession, createPendingCheckout } from './checkouts';
 import { fulfillCheckout } from './fulfillment';
@@ -124,8 +125,10 @@ export const createBillingRoute = (deps: BillingRouteDeps) => {
       .first<{ status: string }>();
     if (!row) return c.json({ error: 'not_found' }, 404);
 
-    const respond = async (status: 'paid' | 'pending') =>
-      c.json({ status, balance: await getBalance(c.env.DB, user.id) });
+    const respond = async (status: 'paid' | 'pending') => {
+      await expireLotsForUser(c.env.DB, user.id, Date.now());
+      return c.json({ status, balance: await getBalance(c.env.DB, user.id) });
+    };
     if (row.status === 'paid') return respond('paid');
 
     const stripe = deps.getStripe(c.env);

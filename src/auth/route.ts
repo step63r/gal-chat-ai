@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { legalConfig } from '../config/legal';
+import { expireLotsForUser, listUsableLots } from '../credits/expiry';
 import { getBalance } from '../credits/ledger';
 import { UNKNOWN_IP, clientIp, ipHash, isUsableIpHashKey } from '../lib/ip';
 import { isDisposableEmail, parseEmail } from './email';
@@ -156,8 +157,21 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
   route.get('/me', requireUser, async (c) => {
     // requireUser を通っているので user はある
     const user = c.var.user as NonNullable<typeof c.var.user>;
+    // 期限を過ぎた分が残高に含まれて見えないよう、表示の前に失効させる
+    await expireLotsForUser(c.env.DB, user.id, Date.now());
     // role は画面に出す必要がないので返さない
     return c.json({ email: user.email, balance: (await getBalance(c.env.DB, user.id)) ?? 0 });
+  });
+
+  // 残高と、期限ごとの内訳（購入画面で表示する）
+  route.get('/credits', requireUser, async (c) => {
+    const user = c.var.user as NonNullable<typeof c.var.user>;
+    const now = Date.now();
+    await expireLotsForUser(c.env.DB, user.id, now);
+    return c.json({
+      balance: (await getBalance(c.env.DB, user.id)) ?? 0,
+      lots: await listUsableLots(c.env.DB, user.id, now),
+    });
   });
 
   return route;

@@ -1,7 +1,8 @@
-import { byId, fetchMe, link, postJson } from '../lib/dom';
+import { byId, link, postJson } from '../lib/dom';
 
 // 文言で購入を急かさない（CLAUDE.md 6章）
 const balanceEl = byId('balance');
+const lotsEl = byId('lots');
 const packsEl = byId('packs');
 const status = byId('status');
 
@@ -13,16 +14,33 @@ interface Pack {
   currency: string;
 }
 
+interface Credits {
+  balance: number;
+  lots: { remaining: number; usableThrough: string }[];
+}
+
 const yen = (n: number) => `${n.toLocaleString('ja-JP')}円（税込）`;
+const jaDate = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return `${y}年${m}月${d}日`;
+};
 
 const loadBalance = async (): Promise<boolean> => {
-  const me = await fetchMe();
-  if (!me) {
+  const res = await fetch('/api/credits');
+  if (res.status === 401) {
     balanceEl.textContent = '購入にはログインが必要です。';
     balanceEl.append(' ', link('/login', 'ログインする'));
     return false;
   }
-  balanceEl.textContent = `現在の残高：${me.balance} クレジット`;
+  if (!res.ok) throw new Error('credits');
+  const credits = (await res.json()) as Credits;
+  balanceEl.textContent = `現在の残高：${credits.balance} クレジット`;
+  // 失効の前に分かるよう、期限ごとの内訳を出す（期限の近い順）
+  for (const lot of credits.lots) {
+    const li = document.createElement('li');
+    li.textContent = `${jaDate(lot.usableThrough)}まで：${lot.remaining} クレジット`;
+    lotsEl.append(li);
+  }
   return true;
 };
 

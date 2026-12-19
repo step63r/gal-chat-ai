@@ -1,6 +1,7 @@
 import { budgetConfig } from '../config/budget';
 import { creditConfig } from '../config/credits';
 import { randomToken } from '../lib/crypto';
+import { expireLotsForUser } from './expiry';
 
 /**
  * クレジットの予約・確定・返却。
@@ -9,6 +10,9 @@ import { randomToken } from '../lib/crypto';
  * D1 の batch は途中の文が失敗すると全体がロールバックされるが、一致しない UPDATE は失敗扱いにならない。
  * そのため、条件を満たさないときに止めたい処理は、制約違反（CHECK / UNIQUE）か、
  * 「前の文で書いた finalize_token が一致するときだけ動く」条件付きの文で表現している。
+ *
+ * クレジットは期限ごとのロット（credit_lots）に分かれている。予約は期限の近いロットから引き、
+ * 返却は引いたロットへ戻す。残高 ＝ 台帳の合計 ＝ ロットの残りの合計、を常に保つ（src/credits/expiry.ts）。
  */
 
 export type ReserveFailure = 'duplicate' | 'busy' | 'insufficient' | 'rate_limited' | 'daily_limit';
@@ -72,6 +76,14 @@ export const refundChat = async (db: D1Database, p: CompleteParams): Promise<boo
           WHERE user_id = (SELECT user_id FROM chat_requests WHERE id = ?1 AND finalize_token = ?2 AND charged > 0)`,
       )
       .bind(p.requestId, token),
+    // 引いたロットへ戻す。返却の前にロットが失効していても戻し、次の失効の処理で改めて失効させる
+    db
+      .prepare(
+        `UPDATE credit_lots
+            SET remaining = remaining + (SELECT charged FROM chat_requests WHERE id = ?1)
+          WHERE id = (SELECT lot_id FROM chat_requests WHERE id = ?1 AND finalize_token = ?2 AND charged > 0)`,
+      )
+      .bind(p.requestId, token),
   ]);
   return results[0]?.meta.changes === 1;
 };
@@ -91,18 +103,25 @@ export const reclaimExpired = async (db: D1Database, userId: string, now: number
 
 export const reserveChat = async (db: D1Database, p: ReserveParams): Promise<ReserveResult> => {
   await reclaimExpired(db, p.userId, p.now);
+  await expireLotsForUser(db, p.userId, p.now);
 
   const charged = p.isAdmin ? 0 : creditConfig.costPerChat;
   const { perMinute, perDay } = budgetConfig.chatLimit;
   // 予約の行と台帳の行は、残高の行があるユーザに対してだけ作る（SELECT ... FROM credit_balances）。
   // 残高の行がなければ何も書かれずに終わり、「台帳だけ書かれた」状態は生まれない。
-  // ユーザごとの上限（管理者は対象外）も同じ文の条件にして、同時に送られても上限を超えないようにする
+  // ユーザごとの上限（管理者は対象外）も同じ文の条件にして、同時に送られても上限を超えないようにする。
+  // 引くロットは「期限内で残りが足り、期限の最も近いもの」。そのようなロットがなければ行を作らない（＝ 残高不足）。
+  // D1 は書き込みを順に処理するので、ここで選んだロットと、次の文で減らすロットは食い違わない
+  const usableLot = `SELECT id FROM credit_lots
+                      WHERE user_id = ?5 AND remaining >= ?2 AND expires_at > ?4
+                      ORDER BY expires_at, created_at, id LIMIT 1`;
   const statements = [
     db
       .prepare(
-        `INSERT INTO chat_requests (id, user_id, status, charged, lease_expires_at, created_at)
-         SELECT ?1, user_id, 'reserved', ?2, ?3, ?4 FROM credit_balances
+        `INSERT INTO chat_requests (id, user_id, status, charged, lease_expires_at, created_at, lot_id)
+         SELECT ?1, user_id, 'reserved', ?2, ?3, ?4, CASE WHEN ?2 > 0 THEN (${usableLot}) END FROM credit_balances
           WHERE user_id = ?5
+            AND (?2 = 0 OR EXISTS (${usableLot}))
             AND (?6 = 1 OR (
                   (SELECT COUNT(*) FROM chat_requests WHERE user_id = ?5 AND created_at > ?4 - 60000) < ?7
               AND (SELECT COUNT(*) FROM chat_requests WHERE user_id = ?5 AND created_at > ?4 - 86400000) < ?8))`,
@@ -111,6 +130,13 @@ export const reserveChat = async (db: D1Database, p: ReserveParams): Promise<Res
   ];
   if (charged > 0) {
     statements.push(
+      // 足りなければ CHECK (remaining >= 0) 違反になり、batch 全体がロールバックされる
+      db
+        .prepare(
+          `UPDATE credit_lots SET remaining = remaining - ?1
+            WHERE id = (SELECT lot_id FROM chat_requests WHERE id = ?2 AND user_id = ?3)`,
+        )
+        .bind(charged, p.requestId, p.userId),
       // 1文目が上限で行を作らなかった場合（一致しない INSERT ... SELECT はエラーにならない）に、
       // 残高と台帳だけが動かないよう、どちらも「この予約の行があるとき」に限る。
       // 残高が足りなければ CHECK (balance >= 0) 違反になり、batch 全体がロールバックされる

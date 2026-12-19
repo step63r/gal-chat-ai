@@ -1,5 +1,6 @@
 import { authConfig } from '../config/auth';
 import { creditConfig } from '../config/credits';
+import { expiresAtFor } from '../credits/expiry';
 import { sha256Hex } from '../lib/crypto';
 import { grantKey } from './email';
 
@@ -92,6 +93,14 @@ export const findOrCreateUser = async (
             WHERE EXISTS (SELECT 1 FROM credit_ledger WHERE reason = 'signup_grant' AND ref = ?4 AND user_id = ?2)`,
         )
         .bind(ipHash, id, now, grantRef),
+      // 無償のクレジットも、購入した分と同じ期限のロットにする（docs/design/m9c-credit-expiry.md 0章 #1）
+      db
+        .prepare(
+          `INSERT INTO credit_lots (id, user_id, source, granted, remaining, expires_at, created_at)
+           SELECT 'signup:' || ?1, ?1, 'signup_grant', ?2, ?2, ?3, ?4
+            WHERE EXISTS (SELECT 1 FROM credit_ledger WHERE reason = 'signup_grant' AND ref = ?5 AND user_id = ?1)`,
+        )
+        .bind(id, creditConfig.signupGrant, expiresAtFor(now), now, grantRef),
     ]);
   } catch (err) {
     // 同じアドレスで同時に登録された場合は、メールアドレスの UNIQUE 制約で負けた側がここに来る
