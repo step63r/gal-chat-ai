@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gal-chat-ai",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-19",
+  "upload_source_maps": true,
+  // 誤デプロイで *.workers.dev に公開されるのを防ぐ。公開先はユーザの許可後に決める。
+  "workers_dev": false,
+  "assets": {
+    "directory": "./public/",
+    "binding": "ASSETS",
+    // API だけ Worker を通し、静的ファイルは Worker を起動せずに配信する（呼び出し回数と課金を抑える）。
+    "run_worker_first": ["/api/*"]
+  }
+}

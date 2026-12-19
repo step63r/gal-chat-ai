@@ -1,0 +1,9 @@
+# ローカル開発用シークレットの雛形。このファイルを .dev.vars にコピーして値を入れる。
+# .dev.vars はコミットしない（.gitignore 済み）。デプロイ先では `wrangler secret put` を使う。
+# Stripe は必ずテストモードのキー（sk_test_ / whsec_）を使う。
+
+ANTHROPIC_API_KEY=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+TURNSTILE_SECRET_KEY=
+EMAIL_API_KEY=
