@@ -26,6 +26,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）。時刻は UTC（日本時間 03:00）
+  "triggers": { "crons": ["0 18 * * *"] },
   "assets": {
     "directory": "./public/",
     "binding": "ASSETS",

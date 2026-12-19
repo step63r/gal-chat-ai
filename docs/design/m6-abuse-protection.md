@@ -1,6 +1,6 @@
 # マイルストーン6 設計案：不正対策（レート制限、Turnstile、日次予算のキルスイッチ）
 
-作成: 2026-12-19 / 状態: **承認済み（2026-12-19。0章の6点はすべて推奨案で決定）**
+作成: 2026-12-19 / 状態: **実装済み（2026-12-19。0章の6点はすべて推奨案で決定。6a〜6c を実装）**
 
 対象は CLAUDE.md 5.2 章の残り。
 - ユーザごと・IP ごとのレート制限
@@ -210,3 +210,16 @@ M4・M5 で済んでいるものは、ここでは扱わない。
 2. **`.dev.vars`（6b のとき）：**
    - `TURNSTILE_SECRET_KEY` に、Turnstile のテスト用秘密鍵 `1x0000000000000000000000000000000AA` を設定する（公開されているテスト用の値です）
    - 新しいシークレット `IP_HASH_KEY` に、32文字以上のランダムな文字列を設定する（生成のコマンドは `.dev.vars.example` に書きます）
+
+---
+
+## 10. 実装の結果（2026-12-19）
+
+- 6a：`src/budget/usage.ts`、`src/config/budget.ts`、`src/credits/ledger.ts`（予約の SQL に会話の上限を追加）、`src/chat/route.ts`
+- 6b：`src/lib/ip.ts`、`src/auth/turnstile.ts`、`src/auth/route.ts`（`GET /api/config` を含む）、`src/auth/tokens.ts`、`src/auth/users.ts`、ログイン画面
+  - `/api/auth/verify` は `{ ok, created, granted }` を返す。新規作成で配布されなかったときは、画面でシステムのメッセージとして伝える
+- 6c：`src/maintenance/cleanup.ts`、`src/config/retention.ts`、`src/index.ts`（`scheduled` ハンドラ）、`wrangler.jsonc` の `triggers.crons`
+  - 削除は1回の DELETE を1,000件ごとに区切り、1表あたり最大10回（D1 Free の1回の呼び出しあたりの文の数50に収める）。残りは翌日に消える
+- 確認できたこと：`wrangler dev` では `CF-Connecting-IP` に接続元の IP が入る。ただし、クライアントが自分で付けたヘッダもそのまま使われた。本番では Cloudflare が付け直すと思われるが未確認なので、IP の上限は引き続き補助的な対策として扱う
+- 公開の準備（M9）で行うこと：本物の Turnstile ウィジェットの作成と `TURNSTILE_SITE_KEY` の差し替え、本番用の `IP_HASH_KEY` の登録（`wrangler secret put`）、プライバシーポリシーへの IP のハッシュの保存（30日）の記載
+
