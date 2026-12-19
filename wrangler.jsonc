@@ -12,6 +12,15 @@
     // 認証（マイルストーン4）ができるまでの開発用の入口。既定は閉じておき、.dev.vars でだけ開ける。
     "DEV_UNAUTHENTICATED_CHAT": "false"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gal-chat-ai",
+      // ローカル専用の仮の ID。Cloudflare 上のデータベースは公開準備まで作らない（作成はユーザの許可後）。
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
   "assets": {
     "directory": "./public/",
     "binding": "ASSETS",

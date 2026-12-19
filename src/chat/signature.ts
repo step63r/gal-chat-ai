@@ -1,3 +1,4 @@
+import { fromBase64Url, toBase64Url } from '../lib/crypto';
 import { canonicalize } from './input';
 
 /**
@@ -34,22 +35,6 @@ const importKey = (secret: string): Promise<CryptoKey> => {
 // 区切り文字の衝突（"ab"+"c" と "a"+"bc" が同じになる）を避けるため、JSON 配列にしてから署名する
 const payload = (userContent: string, assistantContent: string): Uint8Array =>
   encoder.encode(JSON.stringify([VERSION, canonicalize(userContent), canonicalize(assistantContent)]));
-
-const toBase64Url = (bytes: ArrayBuffer): string =>
-  btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-const fromBase64Url = (s: string): Uint8Array | null => {
-  if (!/^[A-Za-z0-9_-]+$/.test(s)) return null;
-  try {
-    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  } catch {
-    return null;
-  }
-};
 
 export const isUsableSigningKey = (secret: string | undefined): secret is string =>
   typeof secret === 'string' && secret.length >= MIN_KEY_LENGTH;
