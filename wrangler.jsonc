@@ -60,19 +60,19 @@
 	"env": {
 		"production": {
 			"workers_dev": false,
+			"routes": [
+				{
+					"pattern": "gal-chat.jp",
+					"custom_domain": true
+				}
+			],
 			"vars": {
 				"LLM_PROVIDER": "anthropic",
 				"APP_ORIGIN": "https://gal-chat.jp",
 				"MAILER": "ses",
 				"SES_REGION": "ap-northeast-1",
 				"SES_FROM": "GAL Chat AI <no-reply@gal-chat.jp>",
-				"TURNSTILE_SITE_KEY": "REPLACE-ME",
-				"routes": [
-					{
-						"pattern": "gal-chat.jp",
-						"custom_domain": true
-					}
-				],
+				"TURNSTILE_SITE_KEY": "REPLACE-ME"
 			},
 			"d1_databases": [
 				{
