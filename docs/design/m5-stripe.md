@@ -1,6 +1,6 @@
 # マイルストーン5 設計案：Stripe（テストモード）によるクレジット購入
 
-作成: 2026-12-19 / 状態: **提案（ユーザの承認待ち）**
+作成: 2026-12-19 / 状態: **承認済み（2026-12-19。0章の6点はすべて推奨案で決定）**
 
 対象は、クレジットパックの購入（Stripe Checkout）、Webhook による冪等な付与、返金とチャージバックの扱い。
 **テストモード（サンドボックス）のキーだけを使い、実際の決済は行わない。** 本番キーへの切り替えは、ユーザの明示的な許可があるまで行わない。
@@ -9,9 +9,9 @@
 
 ---
 
-## 0. 決めてほしいこと（まとめ）
+## 0. 決定事項（2026-12-19、すべて推奨案で承認）
 
-| # | 論点 | 推奨 | 詳細 |
+| # | 論点 | 決定 | 詳細 |
 |---|---|---|---|
 | 1 | パックの価格とクレジット数 | **仮の値で実装し、設定ファイルで後から変える**（例：500円で200クレジット） | 3章 |
 | 2 | Stripe の公式 SDK（`stripe`）を依存に追加するか | **追加する** | 2章 |
@@ -161,7 +161,7 @@ Stripe のダッシュボード（またはCLI）で、Webhook の送信先が�
 付与するクレジット数と、期待する金額は、**セッションを作ったときに自分の DB に記録した値**を正とします。
 Webhook で受け取ったセッションについて、次の条件をすべて満たすときだけ付与します。
 
-- `id` が `checkout_sessions` にある
+- セッション ID（見つからなければ `metadata.requestId`）で、`checkout_sessions` の行が見つかる
 - `client_reference_id` が、記録したユーザ ID と一致する
 - `amount_total` と `currency` が、記録した金額と通貨に一致する
 - `payment_status === 'paid'`
@@ -176,8 +176,8 @@ M4 の確定・返却と同じく、`finalize_token` 方式にします。
 token = <この試行ごとのランダム値>
 batch([
   UPDATE checkout_sessions SET status='paid', finalize_token=token, payment_intent=?, paid_at=?
-   WHERE id=? AND status='open',
-  INSERT INTO credit_ledger (user_id, delta=credits, reason='purchase', ref=<session id>)
+   WHERE id=? AND status IN ('pending', 'open', 'expired'),
+  INSERT INTO credit_ledger (user_id, delta=credits, reason='purchase', ref=<自分の id>)
     SELECT ... FROM checkout_sessions WHERE id=? AND finalize_token=token,
   UPDATE credit_balances SET balance = balance + (SELECT credits ...)
    WHERE user_id = (SELECT user_id FROM checkout_sessions WHERE id=? AND finalize_token=token)
@@ -186,7 +186,17 @@ batch([
 
 - 同じセッションについて、Webhook が2回届いても、Webhook と決済完了の画面が同時に走っても、付与されるのは1回だけです。1文目で状態を変えられるのは1つの試行だけで、2文目と3文目はその試行の token のときにしか行に当たりません。
 - 台帳の `UNIQUE (reason, ref)` は、予備の防御として効きます。
-- `expired` になったセッションに、遅れて `completed` が届いた場合も付与します。お金は受け取っているので、取りこぼさない側に倒します。そのため 1文目の条件は `status IN ('open', 'expired')` にします。
+- `expired` になったセッションに、遅れて `completed` が届いた場合も付与します。お金は受け取っているので、取りこぼさない側に倒します。そのため 1文目の条件は `status IN ('pending', 'open', 'expired')` にします。
+
+### 5.2.1 行の作り方（実装時に補強）
+
+`checkout_sessions` の主キーは、クライアントの冪等キー（`requestId`）にします。Stripe のセッション ID は `stripe_session_id`（UNIQUE）に持ちます。
+
+1. 先に DB に `pending` の行を作る（上限と購入停止の判定も、同じ1つの INSERT で行う）
+2. Stripe でセッションを作る（`Idempotency-Key` = `requestId`、`metadata.requestId` にも同じ値を入れる）
+3. `stripe_session_id` を記録し、状態を `open` にする
+
+こうすると、3 が失敗しても、Webhook は `metadata.requestId` で行を見つけて付与できます。「Stripe にだけセッションがあり、決済されたのに付与できない」状態が生まれません。
 
 ### 5.3 決済完了の画面からの付与（決めてほしいこと #5）
 
@@ -222,7 +232,9 @@ batch([
   - 「差し引くべき累計」を、`floor(パックのクレジット数 × 返金済み累計額 / 決済額)` で計算します（`charge.amount_refunded` は累計なので、部分返金が何回あっても、イベントが重複・前後しても、同じ答えになる）。
   - 「すでに差し引いた累計」（`revoked_credits`）との差分だけを処理します。残高にある分を差し引き（台帳は `purchase_revoke`）、足りない分は `unrecovered_credits` に足します。
   - この処理も finalize_token 方式の1つの batch で行います。
-  - 返金のイベントが付与より先に届いた場合（届く順序は保証されない）は、付与を行わずに「返金済み」として記録し、あとから届いた `completed` では付与しません。
+  - 差し引きは1つの batch で行います。1文目で `last_revoked = MIN(残高, 目標累計 - revoked_credits)` を行に書き、`revoked_credits` を目標累計にします。2文目（台帳）と3文目（残高）は、その値と `finalize_token` を使います。`revoked_credits < 目標累計` のときだけ1文目が行に当たるので、重複や同時実行でも差し引きは1回です。
+  - 返金・チャージバックのイベントが付与より先に届いた場合（届く順序は保証されない）は、その時点では `payment_intent` と自分の行を結び付けられません（`payment_intent` は付与のときに記録するため）。そこで **503 を返して Stripe に再送させ**、付与のあとで処理します（実装時に補強）。
+  - **既知の制限**：再送が尽きるまで付与が届かなかった場合（サンドボックスでは数時間で3回、本番では3日間）、差し引きは行われません。ログに残るので、管理者が `checkout_sessions` と Stripe のダッシュボードを照合して、`admin_adjust` で調整します。
 - **チャージバック（`charge.dispute.created`）**
   - パックの全量について、返金と同じく差し引きます。
   - あわせて、そのユーザの**以後の購入を止めます**（`users.purchase_blocked_at` を設定し、Checkout の作成を 403 にする）。会話やログインは止めません。
@@ -233,41 +245,16 @@ batch([
 
 ## 7. テーブルの追加（`migrations/0002_billing.sql`）
 
-```sql
--- Checkout セッション。付与するクレジット数と金額は、作成時のサーバの設定値を正とする
-CREATE TABLE checkout_sessions (
-  id                  TEXT PRIMARY KEY,          -- Stripe の Checkout セッション ID
-  user_id             TEXT NOT NULL REFERENCES users(id),
-  request_id          TEXT NOT NULL UNIQUE,      -- 作成時の冪等キー
-  pack_id             TEXT NOT NULL,
-  credits             INTEGER NOT NULL CHECK (credits > 0),
-  amount              INTEGER NOT NULL CHECK (amount > 0),
-  currency            TEXT NOT NULL,
-  status              TEXT NOT NULL CHECK (status IN ('open', 'paid', 'expired', 'refunded_before_paid')),
-  payment_intent      TEXT,
-  finalize_token      TEXT,
-  revoked_credits     INTEGER NOT NULL DEFAULT 0,
-  unrecovered_credits INTEGER NOT NULL DEFAULT 0,
-  created_at          INTEGER NOT NULL,
-  paid_at             INTEGER
-);
-CREATE INDEX checkout_sessions_user_created ON checkout_sessions(user_id, created_at);
-CREATE INDEX checkout_sessions_payment_intent ON checkout_sessions(payment_intent);
+正確な定義は [migrations/0002_billing.sql](../../migrations/0002_billing.sql) を参照してください。概要は次のとおりです。
 
--- 受け取った Webhook イベント（監査と重複の確認用）。本文は保存しない
-CREATE TABLE stripe_events (
-  id            TEXT PRIMARY KEY,
-  type          TEXT NOT NULL,
-  received_at   INTEGER NOT NULL
-);
-
-ALTER TABLE users ADD COLUMN purchase_blocked_at INTEGER;
-```
+- `checkout_sessions`：主キーは `requestId`。`stripe_session_id`（UNIQUE）、`user_id`、`pack_id`、`credits`、`amount`、`currency`、`status`（`pending` / `open` / `paid` / `expired`）、`payment_intent`、`finalize_token`、`revoked_credits`（差し引くべき累計）、`last_revoked`（直近に実際に引いた量）、`unrecovered_credits`（取り戻せなかった累計）
+- `stripe_events`：受け取ったイベントの ID と種類（監査用。本文は保存しない）
+- `users.purchase_blocked_at`：チャージバックを受けたユーザの購入を止める
 
 **台帳の `reason` に `purchase_revoke` を足す必要があります。** SQLite では CHECK 制約を `ALTER` で変えられないため、`credit_ledger` を作り直す（新しいテーブルを作り、行を写し、名前を入れ替える）マイグレーションになります。
-ローカルとテストの DB にしかデータがない今のうちに行います。台帳は追記専用なので、写すときに件数と合計が一致することをテストで確認します。
+ローカルとテストの DB にしかデータがない今のうちに行います。ローカルの D1 で、作り直しの前後で件数・合計・最大 id が一致することを確認しました（2026-12-19）。
 
-`ref` は、返金なら `<session id>:<差し引き後の累計>` にします。同じ累計への差し引きは1回しか記録されません。
+`ref` は、付与なら自分の `id`、差し引きなら `<id>:<差し引き後の累計>` にします。同じ累計への差し引きは1回しか記録されません。
 
 ---
 
@@ -309,7 +296,7 @@ Stripe の API はモックに差し替え、ネットワークには出ませ�
 2. **冪等性**：同じイベントを2回送っても、付与は1回。別のイベント ID で同じセッションの `completed` を送っても1回。Webhook と confirm を同時に走らせても1回
 3. **正とするデータ**：金額・通貨・ユーザ ID が記録と違えば付与しない。`unpaid` なら付与しない。`livemode: true` は拒否する
 4. **クライアントからの申告**：`/api/billing/checkout` で金額やクレジット数を送っても無視される。他人のセッション ID で confirm しても付与されない
-5. **返金**：部分返金を2回（イベントの重複・順序の入れ替えを含む）しても、差し引きは計算どおり。残高が足りなければ0で止まり、不足分が記録される。付与より先に返金が届いた場合は付与しない
+5. **返金**：部分返金を2回（イベントの重複・順序の入れ替えを含む）しても、差し引きは計算どおり。残高が足りなければ0で止まり、不足分が記録される。付与より先に届いた返金は 503 で、付与のあとに再送されると差し引かれる
 6. **チャージバック**：差し引きと購入停止。停止後の checkout は 403
 7. **不変条件**：どの操作のあとも、台帳の合計と残高が一致する
 8. **本番キー**：`sk_live_` の設定では 503 になり、Stripe を呼ばない
