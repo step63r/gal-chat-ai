@@ -21,14 +21,8 @@
 		{
 			"binding": "DB",
 			"database_name": "gal-chat-ai",
-			// ローカル専用の仮の ID。Cloudflare 上のデータベースは公開準備まで作らない（作成はユーザの許可後）。
 			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations"
-		},
-		{
-			"binding": "gal_chat_ai_production",
-			"database_name": "gal-chat-ai-production",
-			"database_id": "2086ea61-0ea7-4490-90e0-03a34c4b029f"
 		}
 	],
 	// 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）は UTC 18:00（日本時間 03:00）。
