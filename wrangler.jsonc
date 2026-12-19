@@ -10,7 +10,11 @@
     // "mock" は API を呼ばない（課金なし）。実 API を使うときは .dev.vars で "anthropic" に上書きする。
     "LLM_PROVIDER": "mock",
     // 認証（マイルストーン4）ができるまでの開発用の入口。既定は閉じておき、.dev.vars でだけ開ける。
-    "DEV_UNAUTHENTICATED_CHAT": "false"
+    "DEV_UNAUTHENTICATED_CHAT": "false",
+    // 自サイトのオリジン。ログインリンクの組み立てと、CSRF 対策の Origin 照合に使う
+    "APP_ORIGIN": "http://localhost:8787",
+    // "log" はメールを送らずリンクをログに出す開発用（APP_ORIGIN がローカルのときだけ有効）
+    "MAILER": "log"
   },
   "d1_databases": [
     {

@@ -150,7 +150,11 @@ describe('POST /api/chat', () => {
 
   it('JSON でない本文は 400', async () => {
     const { app } = appWith();
-    const res = await app.request('/api/chat', { method: 'POST', body: 'not json' }, enabledEnv);
+    const res = await app.request(
+      '/api/chat',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not json' },
+      enabledEnv,
+    );
     expect(res.status).toBe(400);
   });
 
