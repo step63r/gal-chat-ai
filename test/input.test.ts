@@ -3,6 +3,8 @@ import { buildMessages, parseChatInput } from '../src/chat/input';
 import { chatLimits } from '../src/config/llm';
 import type { ChatTurn } from '../src/llm/types';
 
+const RID = '0b6c3a7e-1f2d-4c5b-9a8e-7d6c5b4a3f21';
+
 const pairs = (n: number, chars = 10): ChatTurn[] =>
   Array.from({ length: n }, (_, i) => [
     { role: 'user' as const, content: `u${i}`.padEnd(chars, 'x') },
@@ -14,33 +16,41 @@ const signed = (turns: ChatTurn[]) => turns.map((t) => (t.role === 'assistant' ?
 
 describe('parseChatInput', () => {
   it('正しい入力を受け付け、前後の空白を除く', () => {
-    const r = parseChatInput({ message: '  やっほー  ', history: [] });
-    expect(r).toEqual({ ok: true, message: 'やっほー', history: [], signatures: [] });
+    const r = parseChatInput({ requestId: RID, message: '  やっほー  ', history: [] });
+    expect(r).toEqual({ ok: true, requestId: RID, message: 'やっほー', history: [], signatures: [] });
+  });
+
+  it('requestId は小文字にそろえる', () => {
+    const r = parseChatInput({ requestId: RID.toUpperCase(), message: 'a' });
+    expect(r.ok && r.requestId).toBe(RID);
   });
 
   it('history は省略できる', () => {
-    expect(parseChatInput({ message: 'a' })).toEqual({ ok: true, message: 'a', history: [], signatures: [] });
+    expect(parseChatInput({ requestId: RID, message: 'a' })).toEqual({ ok: true, requestId: RID, message: 'a', history: [], signatures: [] });
   });
 
   it.each([
     [null, 'invalid_body'],
     ['文字列', 'invalid_body'],
     [{ message: 1 }, 'invalid_body'],
-    [{ message: '   ' }, 'empty_message'],
-    [{ message: '\u0000\u0007' }, 'empty_message'],
+    [{ requestId: RID, message: '   ' }, 'empty_message'],
+    [{ requestId: RID, message: '\u0000\u0007' }, 'empty_message'],
+    [{ message: 'a' }, 'invalid_request_id'],
+    [{ requestId: 'not-a-uuid', message: 'a' }, 'invalid_request_id'],
+    [{ requestId: 123, message: 'a' }, 'invalid_request_id'],
   ])('不正な本文 %j は %s', (body, error) => {
     expect(parseChatInput(body)).toEqual({ ok: false, error });
   });
 
   it('入力文字数の上限ちょうどは通し、1文字超えたら拒否する', () => {
     const max = chatLimits.maxInputChars;
-    expect(parseChatInput({ message: 'あ'.repeat(max) }).ok).toBe(true);
-    expect(parseChatInput({ message: 'あ'.repeat(max + 1) })).toEqual({ ok: false, error: 'message_too_long' });
+    expect(parseChatInput({ requestId: RID, message: 'あ'.repeat(max) }).ok).toBe(true);
+    expect(parseChatInput({ requestId: RID, message: 'あ'.repeat(max + 1) })).toEqual({ ok: false, error: 'message_too_long' });
   });
 
   it('改行とタブ以外の制御文字を除き、CRLF を LF にそろえる', () => {
-    const r = parseChatInput({ message: 'a\u0000b\r\nc\td\u007F' });
-    expect(r).toEqual({ ok: true, message: 'ab\nc\td', history: [], signatures: [] });
+    const r = parseChatInput({ requestId: RID, message: 'a\u0000b\r\nc\td\u007F' });
+    expect(r).toEqual({ ok: true, requestId: RID, message: 'ab\nc\td', history: [], signatures: [] });
   });
 
   it.each([
@@ -78,7 +88,7 @@ describe('parseChatInput', () => {
       },
     ],
   ])('不正な履歴（%s）は invalid_history', (_, body) => {
-    expect(parseChatInput(body)).toEqual({ ok: false, error: 'invalid_history' });
+    expect(parseChatInput({ requestId: RID, ...body })).toEqual({ ok: false, error: 'invalid_history' });
   });
 
   it('履歴1件の文字数や件数が受付上限を超えたら history_too_large', () => {
@@ -86,14 +96,15 @@ describe('parseChatInput', () => {
       { role: 'user', content: 'x'.repeat(chatLimits.maxHistoryItemChars + 1) },
       { role: 'assistant', content: 'y', sig: 'v1.x' },
     ];
-    expect(parseChatInput({ message: 'a', history: long })).toEqual({ ok: false, error: 'history_too_large' });
+    expect(parseChatInput({ requestId: RID, message: 'a', history: long })).toEqual({ ok: false, error: 'history_too_large' });
 
     const many = signed(pairs(chatLimits.maxHistoryItemsAccepted / 2 + 1, 1));
-    expect(parseChatInput({ message: 'a', history: many })).toEqual({ ok: false, error: 'history_too_large' });
+    expect(parseChatInput({ requestId: RID, message: 'a', history: many })).toEqual({ ok: false, error: 'history_too_large' });
   });
 
   it('署名つきの履歴を受け付け、往復ごとの署名を順に返す', () => {
     const r = parseChatInput({
+      requestId: RID,
       message: 'now',
       history: [
         { role: 'user', content: 'u0' },
@@ -102,7 +113,7 @@ describe('parseChatInput', () => {
         { role: 'assistant', content: 'a1', sig: 'v1.s1' },
       ],
     });
-    expect(r).toEqual({ ok: true, message: 'now', history: pairs(2, 2), signatures: ['v1.s0', 'v1.s1'] });
+    expect(r).toEqual({ ok: true, requestId: RID, message: 'now', history: pairs(2, 2), signatures: ['v1.s0', 'v1.s1'] });
   });
 
   it.each([
@@ -112,7 +123,7 @@ describe('parseChatInput', () => {
     ['sig が長すぎる', { sig: 'x'.repeat(129) }],
   ])('assistant の %s は invalid_history', (_, extra) => {
     const history = [{ role: 'user', content: 'u' }, { role: 'assistant', content: 'a', ...extra }];
-    expect(parseChatInput({ message: 'm', history })).toEqual({ ok: false, error: 'invalid_history' });
+    expect(parseChatInput({ requestId: RID, message: 'm', history })).toEqual({ ok: false, error: 'invalid_history' });
   });
 });
 

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ログイン | ギャルAIコンパニオン（仮）</title>
+  <script src="/login.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>ログイン / 登録</h1>
+    <p>メールアドレスにログイン用のリンクを送ります。パスワードはありません。</p>
+    <form id="login-form">
+      <label for="email">メールアドレス</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <button type="submit">リンクを送る</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

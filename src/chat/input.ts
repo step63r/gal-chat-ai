@@ -6,11 +6,14 @@ export type InputError =
   | 'empty_message'
   | 'message_too_long'
   | 'invalid_history'
-  | 'history_too_large';
+  | 'history_too_large'
+  | 'invalid_request_id';
 
 export type ParseResult =
   | {
       ok: true;
+      /** クライアントが送信ごとに生成する UUID。クレジット予約の冪等キーになる */
+      requestId: string;
       message: string;
       history: ChatTurn[];
       /** history の往復ごと（i 番目の user と assistant の組）の署名。検証は呼び出し側で行う */
@@ -28,12 +31,16 @@ const MAX_SIGNATURE_LENGTH = 128;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * クライアントから届いた本文を検証する。
  * 履歴は user で始まり assistant で終わる交互の並びに限る（このあと今回の user 入力を足すため）。
  */
 export const parseChatInput = (body: unknown): ParseResult => {
   if (!isRecord(body) || typeof body.message !== 'string') return { ok: false, error: 'invalid_body' };
+  if (typeof body.requestId !== 'string' || !UUID.test(body.requestId)) return { ok: false, error: 'invalid_request_id' };
+  const requestId = body.requestId.toLowerCase();
 
   const message = canonicalize(body.message);
   if (message.length === 0) return { ok: false, error: 'empty_message' };
@@ -62,7 +69,7 @@ export const parseChatInput = (body: unknown): ParseResult => {
   }
   if (history.length % 2 !== 0) return { ok: false, error: 'invalid_history' };
 
-  return { ok: true, message, history, signatures };
+  return { ok: true, requestId, message, history, signatures };
 };
 
 /**

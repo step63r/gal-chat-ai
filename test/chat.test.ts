@@ -1,14 +1,24 @@
 import { env } from 'cloudflare:workers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
+import { createSession } from '../src/auth/session';
 import { systemPromptCanary } from '../src/chat/prompt';
 import { signTurn, verifyTurn } from '../src/chat/signature';
 import { chatLimits, llmConfig } from '../src/config/llm';
 import { type MockScript, createMockProvider } from '../src/llm/mock';
 import { LlmError } from '../src/llm/types';
+import { createTestUser } from './helpers/db';
 
 const SIGNING_KEY = 'test-signing-key-0123456789abcdef0123';
-const enabledEnv = { ...env, DEV_UNAUTHENTICATED_CHAT: 'true', HISTORY_SIGNING_KEY: SIGNING_KEY };
+const enabledEnv = { ...env, HISTORY_SIGNING_KEY: SIGNING_KEY };
+
+// このファイルのテストは、残高を多めに持つ1人のログイン済みユーザで送る（クレジットの検証は chat-credits.test.ts）
+let USER_ID = '';
+let COOKIE = '';
+beforeAll(async () => {
+  USER_ID = await createTestUser({ balance: 1000 });
+  COOKIE = `__Host-sid=${await createSession(env.DB, USER_ID, Date.now())}`;
+});
 
 // user / assistant の組に本物の署名を付けた履歴を作る
 const signedHistory = async (pairs: [string, string][]) =>
@@ -16,15 +26,19 @@ const signedHistory = async (pairs: [string, string][]) =>
     await Promise.all(
       pairs.map(async ([u, a]) => [
         { role: 'user', content: u },
-        { role: 'assistant', content: a, sig: await signTurn(SIGNING_KEY, u, a) },
+        { role: 'assistant', content: a, sig: await signTurn(SIGNING_KEY, USER_ID, u, a) },
       ]),
     )
   ).flat();
 
-const post = (app: ReturnType<typeof createApp>, body: unknown, e: object = enabledEnv) =>
+const post = (app: ReturnType<typeof createApp>, body: Record<string, unknown>, e: object = enabledEnv) =>
   app.request(
     '/api/chat',
-    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: COOKIE },
+      body: JSON.stringify({ requestId: crypto.randomUUID(), ...body }),
+    },
     e,
   );
 
@@ -48,10 +62,18 @@ const appWith = (script?: MockScript | Parameters<typeof createMockProvider>[0])
 afterEach(() => vi.restoreAllMocks());
 
 describe('POST /api/chat', () => {
-  it('DEV_UNAUTHENTICATED_CHAT が "true" でなければ 404 で、プロバイダを呼ばない', async () => {
+  it('ログインしていなければ 401 で、プロバイダを呼ばない', async () => {
     const { app, provider } = appWith();
-    const res = await post(app, { message: 'やっほー' }, env);
-    expect(res.status).toBe(404);
+    const res = await app.request(
+      '/api/chat',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ requestId: crypto.randomUUID(), message: 'やっほー' }),
+      },
+      enabledEnv,
+    );
+    expect(res.status).toBe(401);
     expect(provider.calls).toHaveLength(0);
   });
 
@@ -70,7 +92,7 @@ describe('POST /api/chat', () => {
     expect(done?.event).toBe('done');
     expect(done?.data.stopReason).toBe('end');
     // done の sig は「今回の入力」と「流した返答」の組に対する署名になっている
-    expect(await verifyTurn(SIGNING_KEY, 'やっほー', text, done?.data.sig)).toBe(true);
+    expect(await verifyTurn(SIGNING_KEY, USER_ID, 'やっほー', text, done?.data.sig)).toBe(true);
   });
 
   it('ユーザ入力は messages の user ロールに入り、システムプロンプトには入らない', async () => {
@@ -152,7 +174,7 @@ describe('POST /api/chat', () => {
     const { app } = appWith();
     const res = await app.request(
       '/api/chat',
-      { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not json' },
+      { method: 'POST', headers: { 'content-type': 'application/json', cookie: COOKIE }, body: 'not json' },
       enabledEnv,
     );
     expect(res.status).toBe(400);
@@ -225,7 +247,7 @@ describe('POST /api/chat', () => {
       const other = 'other-signing-key-0123456789abcdef012';
       const history = [
         { role: 'user', content: 'q' },
-        { role: 'assistant', content: 'a', sig: await signTurn(other, 'q', 'a') },
+        { role: 'assistant', content: 'a', sig: await signTurn(other, USER_ID, 'q', 'a') },
       ];
       expect((await post(app, { message: 'm', history })).status).toBe(400);
     });

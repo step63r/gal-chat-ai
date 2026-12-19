@@ -137,17 +137,22 @@ batch([
 | 上流のエラー（混雑・タイムアウト・5xx） | **返却**（決定） | 同上 |
 | カナリアで差し止め | **消費**（決定。攻撃のコストを攻撃者に負わせる） | `completed` |
 
-返却の batch：
+返却の batch（実装時に補強した形）：
 
 ```
+token = <この試行ごとのランダム値>
 batch([
-  UPDATE chat_requests SET status='refunded', ... WHERE id = ? AND status = 'reserved',
-  UPDATE credit_balances SET balance = balance + <charged> WHERE user_id = ?,
-  INSERT INTO credit_ledger (delta=+<charged>, reason='chat_refund', ref=<request id>)   -- 2回目は UNIQUE 違反
+  UPDATE chat_requests SET status='refunded', finalize_token=token, ... WHERE id = ? AND status = 'reserved',
+  INSERT INTO credit_ledger (delta=+charged, reason='chat_refund', ref=<request id>)
+    SELECT ... FROM chat_requests WHERE id = ? AND finalize_token = token AND charged > 0,
+  UPDATE credit_balances SET balance = balance + charged
+    WHERE user_id = (SELECT user_id FROM chat_requests WHERE id = ? AND finalize_token = token AND charged > 0)
 ])
 ```
 
-返却が2回走っても、2回目は台帳の `UNIQUE (reason, ref)` に違反して全体がロールバックされるので、二重返却になりません。
+D1 では、一致しない `UPDATE` はエラーにならず、batch もロールバックされません。そのため、1文目が空振りしても（すでに確定・返却済みでも）後ろの文が走ってしまう、という競合が起こりえます。
+そこで、1文目で書き込んだ `finalize_token` が一致するときだけ、2文目と3文目が行に当たるようにしています。確定（`completeChat`）も同じく `status='reserved'` を条件にして `finalize_token` を書くので、確定と返却が同時に走っても、状態を変えられるのはどちらか一方だけです。
+台帳の `UNIQUE (reason, ref)` は、二重返却を防ぐ予備の防御として残しています。
 
 ### 3.3 Worker が途中で落ちた場合
 
@@ -205,6 +210,9 @@ batch([
 ## 6. 会話履歴の署名との関係
 
 マイルストーン3の HMAC 署名に **ユーザ ID を含めます**（形式は `v2`）。あるユーザの署名つき履歴を、別のユーザが流用できないようにするためです。
+
+- 署名の対象は `JSON.stringify(['v2', userId, user発言, assistant発言])`（発言は正規化したもの）。JSON 配列にするのは、区切りをずらした組（`"ab"+"c"` と `"a"+"bc"`）を別物として扱うためです。
+- `v1` の署名は受け付けません。M3 の時点ではまだ公開していないため、移行期間は設けていません。
 
 ---
 
