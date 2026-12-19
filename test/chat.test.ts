@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { createSession } from '../src/auth/session';
 import { systemPromptCanary } from '../src/chat/prompt';
@@ -12,10 +12,11 @@ import { createTestUser } from './helpers/db';
 const SIGNING_KEY = 'test-signing-key-0123456789abcdef0123';
 const enabledEnv = { ...env, HISTORY_SIGNING_KEY: SIGNING_KEY };
 
-// このファイルのテストは、残高を多めに持つ1人のログイン済みユーザで送る（クレジットの検証は chat-credits.test.ts）
+// テストごとに、残高を多めに持つログイン済みユーザを作って送る（クレジットの検証は chat-credits.test.ts）。
+// 1人を使い回すと、ユーザごとの会話の上限（1分に10往復、M6）に当たるため
 let USER_ID = '';
 let COOKIE = '';
-beforeAll(async () => {
+beforeEach(async () => {
   USER_ID = await createTestUser({ balance: 1000 });
   COOKIE = `__Host-sid=${await createSession(env.DB, USER_ID, Date.now())}`;
 });

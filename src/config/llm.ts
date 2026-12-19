@@ -18,6 +18,19 @@ export const llmConfig = {
   maxOutputTokens: 600,
 } as const;
 
+// 費用の見積もりに使う単価（マイクロドル / 100万トークン）。Haiku 5.5、プロンプトが10万トークン以下の場合の公式の価格
+// （platform.claude.com の prompt-caching の料金表、2026-12-19 に確認）。日次予算の判定に使う
+export const llmPricing = {
+  inputPerMTok: 100_000,
+  // cache_control は ephemeral（5分）なので、5分のキャッシュ書き込みの単価
+  cacheWritePerMTok: 125_000,
+  cacheReadPerMTok: 10_000,
+  outputPerMTok: 500_000,
+  // 使用量が分からない往復（途中の切断・上流のエラー）に数える費用。入力の上限（約1万トークン）をすべて
+  // キャッシュ書き込みの単価で、出力の上限 600 トークンを出力の単価で数えると約 1,600 なので、余裕を持たせた値
+  maxCostPerChatMicroUsd: 2_000,
+} as const;
+
 export const chatLimits = {
   // 1メッセージの入力文字数の上限（超えたら拒否する）
   maxInputChars: 1_000,

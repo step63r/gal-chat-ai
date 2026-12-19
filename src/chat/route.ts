@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { type AuthVariables, requireUser } from '../auth/session';
+import { chatPauseReason, estimateCostMicroUsd, recordUsage } from '../budget/usage';
 import { llmConfig } from '../config/llm';
 import { completeChat, refundChat, reserveChat } from '../credits/ledger';
 import { createCanaryGuard } from '../llm/canary';
@@ -42,7 +43,7 @@ type Outcome = 'ok' | 'blocked' | 'error' | 'client_aborted';
 const shouldRefund = (outcome: Outcome, stopReason: StopReason | undefined): boolean =>
   outcome === 'error' || (outcome === 'ok' && stopReason === 'refusal');
 
-const reserveErrorStatus = { insufficient: 402, busy: 409, duplicate: 409 } as const;
+const reserveErrorStatus = { insufficient: 402, busy: 409, duplicate: 409, rate_limited: 429, daily_limit: 429 } as const;
 
 export const createChatRoute = (deps: ChatRouteDeps) => {
   const route = new Hono<{ Bindings: ChatEnv; Variables: AuthVariables }>();
@@ -76,6 +77,13 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
         if (!u || !a || !(await verifyTurn(signingKey, user.id, u.content, a.content, sig))) {
           return c.json({ error: 'invalid_history_signature' }, 400);
         }
+      }
+
+      // 日次予算と手動の停止スイッチは、管理者にも適用する（CLAUDE.md 5.2）。止めるときは予約もしない
+      const paused = await chatPauseReason(c.env.DB, Date.now());
+      if (paused) {
+        console.warn(JSON.stringify({ event: 'chat_paused', reason: paused, userId: user.id }));
+        return c.json({ error: 'service_paused' }, 503);
       }
 
       // 管理者かどうかは、セッションから引いた DB の role だけで決める
@@ -166,11 +174,24 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               console.error(JSON.stringify({ event: 'chat_settle_failed', requestId: input.requestId }));
             }
           })();
+          // 費用は返却したかどうかに関係なく、Anthropic に払った分として積む（予算は実際の支出を抑えるためのもの）
+          const cost = estimateCostMicroUsd(usage);
+          const record = (async () => {
+            try {
+              if (await recordUsage(db, Date.now(), cost)) {
+                console.warn(JSON.stringify({ event: 'budget_exceeded' }));
+              }
+            } catch {
+              // 記録に失敗しても会話の結果には影響させない
+              console.error(JSON.stringify({ event: 'usage_record_failed', requestId: input.requestId }));
+            }
+          })();
+          const pending = Promise.all([settle, record]);
           // クライアントが切断しても確定まで走らせる。テスト（app.request）では executionCtx がないので待つだけにする
           try {
-            c.executionCtx.waitUntil(settle);
+            c.executionCtx.waitUntil(pending);
           } catch {}
-          await settle;
+          await pending;
 
           // 会話の本文はログに残さない（5.4章）
           console.log(
@@ -184,6 +205,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               errorKind,
               refunded: refund,
               usage,
+              costMicroUsd: cost,
               durationMs: Date.now() - startedAt,
             }),
           );
