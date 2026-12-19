@@ -8,6 +8,7 @@ interface TurnstileApi {
       sitekey: string;
       action: string;
       theme: 'light' | 'dark' | 'auto';
+      size: 'normal' | 'flexible' | 'compact';
       callback: (token: string) => void;
       'expired-callback': () => void;
       'error-callback': () => void;
@@ -60,6 +61,8 @@ Promise.all([siteKey, turnstileLoaded])
       action: 'login',
       // 画面が黒基調なので、端末の設定にかかわらず暗い見た目にそろえる
       theme: 'dark',
+      // flexible でも幅は最小 300px で、それより狭い画面では右側が切れるので、小さい版にする
+      size: byId('turnstile').clientWidth < 300 ? 'compact' : 'flexible',
       callback: (token) => {
         turnstileToken = token;
         updateButton();

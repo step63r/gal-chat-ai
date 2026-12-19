@@ -21,8 +21,9 @@
       <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
       <fieldset class="consent">
         <legend class="visually-hidden">確認と同意</legend>
-        <label><input id="age-confirmed" type="checkbox" required> 18歳以上です</label>
-        <label><input id="terms-agreed" type="checkbox" required> <a href="/terms" target="_blank" rel="noopener">利用規約</a>と<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>（外国にある第三者への個人データの提供を含む）に同意します</label>
+        <label><input id="age-confirmed" type="checkbox" required> <span>18歳以上です</span></label>
+        <!-- label は flex なので、文章を span にまとめる（まとめないと、リンクや地の文が別々の列になる） -->
+        <label><input id="terms-agreed" type="checkbox" required> <span><a href="/terms" target="_blank" rel="noopener">利用規約</a>と<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>（外国にある第三者への個人データの提供を含む）に同意します</span></label>
       </fieldset>
       <div id="turnstile"></div>
       <button type="submit" disabled>リンクを送る</button>
