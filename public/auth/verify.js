@@ -20,6 +20,17 @@ if (!token) {
         body: JSON.stringify({ token }),
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.created && !data.granted) {
+          // 配布されなかった理由（同じ回線からの登録数など）は、悪用の手がかりになるので細かく出さない
+          status.textContent =
+            'アカウントを作成しました。お使いの環境では、無料クレジットの配布条件を満たさなかったため、今回は配布されていません。';
+          const next = document.createElement('a');
+          next.href = '/';
+          next.textContent = 'トップへ進む';
+          status.after(next);
+          return;
+        }
         location.replace('/');
         return;
       }

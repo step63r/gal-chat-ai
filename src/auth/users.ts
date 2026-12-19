@@ -1,3 +1,4 @@
+import { authConfig } from '../config/auth';
 import { creditConfig } from '../config/credits';
 import { sha256Hex } from '../lib/crypto';
 import { grantKey } from './email';
@@ -14,31 +15,48 @@ export interface UserRecord {
 const findByEmail = (db: D1Database, email: string) =>
   db.prepare(`SELECT id, email, role, status FROM users WHERE email = ?`).bind(email).first<UserRecord>();
 
+export interface FindOrCreateResult {
+  user: UserRecord;
+  created: boolean;
+  /** このリクエストで無償配布したか */
+  granted: boolean;
+}
+
 /**
  * メール認証が済んだアドレスのユーザを返す。いなければ作って、無償配布する。
  * 無償配布の冪等キーは「正規化したメールアドレス」のハッシュなので、
  * 別名（+タグや Gmail のドット違い）や、退会後の再登録では2回目を配らない。
+ * 同じ IP から24時間に配布できるアカウント数にも上限がある。超えた場合もアカウントは作る。
  */
-export const findOrCreateUser = async (db: D1Database, email: string, now: number): Promise<UserRecord> => {
+export const findOrCreateUser = async (
+  db: D1Database,
+  email: string,
+  ipHash: string,
+  now: number,
+): Promise<FindOrCreateResult> => {
   const existing = await findByEmail(db, email);
-  if (existing) return existing;
+  if (existing) return { user: existing, created: false, granted: false };
 
   const id = crypto.randomUUID();
   const grantRef = await sha256Hex(grantKey(email));
+  const ipLimit = authConfig.signupGrantIpLimit;
+  let results: D1Result[];
   try {
-    await db.batch([
+    results = await db.batch([
       db.prepare(`INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)`).bind(id, email, now),
       db
         .prepare(`INSERT INTO auth_identities (provider, subject, user_id, created_at) VALUES ('email', ?, ?, ?)`)
         .bind(email, id, now),
       db.prepare(`INSERT INTO credit_balances (user_id, balance) VALUES (?, 0)`).bind(id),
-      // 既に配布済みのキーなら何もしない（OR IGNORE）。次の文は「この新しいユーザに配った行があるとき」だけ残高を増やす
+      // 既に配布済みのキーなら何もしない（OR IGNORE）。同じ IP の配布数が上限なら行を作らない。
+      // 後続の文は「この新しいユーザに配った行があるとき」だけ動く（D1 では一致しない文がエラーにならないため）
       db
         .prepare(
           `INSERT OR IGNORE INTO credit_ledger (user_id, delta, reason, ref, created_at)
-           VALUES (?, ?, 'signup_grant', ?, ?)`,
+           SELECT ?1, ?2, 'signup_grant', ?3, ?4
+            WHERE (SELECT COUNT(*) FROM signup_grant_ips WHERE ip_hash = ?5 AND created_at > ?6) < ?7`,
         )
-        .bind(id, creditConfig.signupGrant, grantRef, now),
+        .bind(id, creditConfig.signupGrant, grantRef, now, ipHash, now - ipLimit.windowMs, ipLimit.max),
       db
         .prepare(
           `UPDATE credit_balances SET balance = balance + ?1
@@ -46,12 +64,20 @@ export const findOrCreateUser = async (db: D1Database, email: string, now: numbe
               AND EXISTS (SELECT 1 FROM credit_ledger WHERE reason = 'signup_grant' AND ref = ?3 AND user_id = ?2)`,
         )
         .bind(creditConfig.signupGrant, id, grantRef),
+      db
+        .prepare(
+          `INSERT INTO signup_grant_ips (ip_hash, user_id, created_at)
+           SELECT ?1, ?2, ?3
+            WHERE EXISTS (SELECT 1 FROM credit_ledger WHERE reason = 'signup_grant' AND ref = ?4 AND user_id = ?2)`,
+        )
+        .bind(ipHash, id, now, grantRef),
     ]);
   } catch (err) {
     // 同じアドレスで同時に登録された場合は、メールアドレスの UNIQUE 制約で負けた側がここに来る
     const raced = await findByEmail(db, email);
-    if (raced) return raced;
+    if (raced) return { user: raced, created: false, granted: false };
     throw err;
   }
-  return { id, email, role: 'user', status: 'active' };
+  const granted = results[3]?.meta.changes === 1;
+  return { user: { id, email, role: 'user', status: 'active' }, created: true, granted };
 };

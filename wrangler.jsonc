@@ -12,7 +12,10 @@
     // 自サイトのオリジン。ログインリンクの組み立てと、CSRF 対策の Origin 照合に使う
     "APP_ORIGIN": "http://localhost:8787",
     // "log" はメールを送らずリンクをログに出す開発用（APP_ORIGIN がローカルのときだけ有効）
-    "MAILER": "log"
+    "MAILER": "log",
+    // Turnstile のサイトキー（公開してよい値）。これは Cloudflare が公開しているテスト用の値で、必ず成功する。
+    // 本物のウィジェットは公開の準備（M9）で作り、ここを差し替える
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
   },
   "d1_databases": [
     {

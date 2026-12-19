@@ -1,22 +1,48 @@
 import { authConfig } from '../config/auth';
 import { randomToken, sha256Hex } from '../lib/crypto';
 
+export type IssueResult = { ok: true; token: string } | { ok: false; reason: 'ip_limited' | 'email_limited' };
+
 /**
- * ログイン用トークンを発行する。同じメールアドレスへの発行が上限に達していれば null。
+ * ログイン用トークンを発行する。同じ IP・同じメールアドレスへの発行が上限に達していれば発行しない。
  * 件数の確認と INSERT を1つの文で行い、同時に要求されても上限を超えないようにしている。
  */
-export const issueLoginToken = async (db: D1Database, email: string, now: number): Promise<string | null> => {
+export const issueLoginToken = async (
+  db: D1Database,
+  email: string,
+  ipHash: string,
+  now: number,
+): Promise<IssueResult> => {
   const token = randomToken();
-  const { max, windowMs } = authConfig.loginLinkLimit;
+  const byEmail = authConfig.loginLinkLimit;
+  const byIp = authConfig.loginLinkIpLimit;
   const res = await db
     .prepare(
-      `INSERT INTO login_tokens (token_hash, email, expires_at, created_at)
-       SELECT ?1, ?2, ?3, ?4
-        WHERE (SELECT COUNT(*) FROM login_tokens WHERE email = ?2 AND created_at > ?5) < ?6`,
+      `INSERT INTO login_tokens (token_hash, email, expires_at, created_at, ip_hash)
+       SELECT ?1, ?2, ?3, ?4, ?5
+        WHERE (SELECT COUNT(*) FROM login_tokens WHERE email = ?2 AND created_at > ?6) < ?7
+          AND (SELECT COUNT(*) FROM login_tokens WHERE ip_hash = ?5 AND created_at > ?8) < ?9`,
     )
-    .bind(await sha256Hex(token), email, now + authConfig.loginTokenTtlMs, now, now - windowMs, max)
+    .bind(
+      await sha256Hex(token),
+      email,
+      now + authConfig.loginTokenTtlMs,
+      now,
+      ipHash,
+      now - byEmail.windowMs,
+      byEmail.max,
+      now - byIp.windowMs,
+      byIp.max,
+    )
     .run();
-  return res.meta.changes === 1 ? token : null;
+  if (res.meta.changes === 1) return { ok: true, token };
+
+  // 応答を分けるためだけの読み直し。上限の判定そのものは上の INSERT で済んでいる
+  const ipCount = await db
+    .prepare(`SELECT COUNT(*) AS n FROM login_tokens WHERE ip_hash = ? AND created_at > ?`)
+    .bind(ipHash, now - byIp.windowMs)
+    .first<{ n: number }>();
+  return { ok: false, reason: (ipCount?.n ?? 0) >= byIp.max ? 'ip_limited' : 'email_limited' };
 };
 
 /** トークンを消費してメールアドレスを返す。未使用・期限内でなければ null。1つの文で消費するので二重使用できない */

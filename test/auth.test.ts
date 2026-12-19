@@ -1,13 +1,22 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../src/app';
 import { creditConfig } from '../src/config/credits';
 import { authConfig } from '../src/config/auth';
 import { getBalance, ledgerSum } from '../src/credits/ledger';
 import { sha256Hex } from '../src/lib/crypto';
-import { ORIGIN, login, postJson, requestLoginToken, sessionCookieFrom, testEnv, uniqueEmail } from './helpers/auth';
+import {
+  ORIGIN,
+  TURNSTILE_OK,
+  createAuthTestApp,
+  login,
+  postJson,
+  requestLoginToken,
+  sessionCookieFrom,
+  testEnv,
+  uniqueEmail,
+} from './helpers/auth';
 
-const app = createApp();
+const app = createAuthTestApp();
 const me = (sid?: string) =>
   app.request('/api/me', { headers: sid ? { cookie: `__Host-sid=${sid}` } : {} }, testEnv);
 const userIdOf = async (email: string) =>
@@ -19,8 +28,8 @@ describe('POST /api/auth/login-link', () => {
   it('登録済みかどうかで応答が変わらない', async () => {
     const registered = uniqueEmail();
     await login(app, registered);
-    const a = await postJson(app, '/api/auth/login-link', { email: registered });
-    const b = await postJson(app, '/api/auth/login-link', { email: uniqueEmail() });
+    const a = await postJson(app, '/api/auth/login-link', { email: registered, turnstileToken: TURNSTILE_OK });
+    const b = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), turnstileToken: TURNSTILE_OK });
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
     expect(await a.json()).toEqual(await b.json());
@@ -32,7 +41,7 @@ describe('POST /api/auth/login-link', () => {
       expect(await requestLoginToken(app, email)).not.toBeNull();
     }
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const res = await postJson(app, '/api/auth/login-link', { email });
+    const res = await postJson(app, '/api/auth/login-link', { email, turnstileToken: TURNSTILE_OK });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(log.mock.calls.some((c) => String(c[0]).includes('dev_login_link'))).toBe(false);
@@ -41,19 +50,19 @@ describe('POST /api/auth/login-link', () => {
   it('同時に要求されても上限を超えて発行しない', async () => {
     const email = uniqueEmail();
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    await Promise.all(Array.from({ length: 6 }, () => postJson(app, '/api/auth/login-link', { email })));
+    await Promise.all(Array.from({ length: 6 }, () => postJson(app, '/api/auth/login-link', { email, turnstileToken: TURNSTILE_OK })));
     const issued = log.mock.calls.filter((c) => String(c[0]).includes('dev_login_link')).length;
     expect(issued).toBe(authConfig.loginLinkLimit.max);
   });
 
   it('不正なメールアドレスは 400', async () => {
-    const res = await postJson(app, '/api/auth/login-link', { email: 'not-an-email' });
+    const res = await postJson(app, '/api/auth/login-link', { email: 'not-an-email', turnstileToken: TURNSTILE_OK });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'invalid_email' });
   });
 
   it('使い捨てメールは 400', async () => {
-    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail('0-mail.com') });
+    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail('0-mail.com'), turnstileToken: TURNSTILE_OK });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'disposable_email' });
   });
@@ -65,7 +74,7 @@ describe('POST /api/auth/login-link', () => {
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', host: 'evil.example' },
-        body: JSON.stringify({ email: uniqueEmail() }),
+        body: JSON.stringify({ email: uniqueEmail(), turnstileToken: TURNSTILE_OK }),
       },
       testEnv,
     );
@@ -79,7 +88,7 @@ describe('POST /api/auth/login-link', () => {
     const res = await postJson(
       app,
       '/api/auth/login-link',
-      { email: uniqueEmail() },
+      { email: uniqueEmail(), turnstileToken: TURNSTILE_OK },
       { origin: 'https://example.com' },
       { ...testEnv, APP_ORIGIN: 'https://example.com' },
     );
@@ -215,12 +224,12 @@ describe('セッション', () => {
 
 describe('CSRF 対策', () => {
   it('Origin が自サイト以外の POST は 403', async () => {
-    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail() }, { origin: 'https://evil.example' });
+    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), turnstileToken: TURNSTILE_OK }, { origin: 'https://evil.example' });
     expect(res.status).toBe(403);
   });
 
   it('Sec-Fetch-Site が cross-site の POST は 403', async () => {
-    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail() }, { 'sec-fetch-site': 'cross-site' });
+    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), turnstileToken: TURNSTILE_OK }, { 'sec-fetch-site': 'cross-site' });
     expect(res.status).toBe(403);
   });
 
@@ -229,7 +238,7 @@ describe('CSRF 対策', () => {
     const res = await postJson(
       app,
       '/api/auth/login-link',
-      { email: uniqueEmail() },
+      { email: uniqueEmail(), turnstileToken: TURNSTILE_OK },
       { origin: ORIGIN, 'sec-fetch-site': 'same-origin' },
     );
     expect(res.status).toBe(200);

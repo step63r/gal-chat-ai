@@ -1,12 +1,25 @@
 import { Hono } from 'hono';
 import { getBalance } from '../credits/ledger';
+import { UNKNOWN_IP, clientIp, ipHash, isUsableIpHashKey } from '../lib/ip';
 import { isDisposableEmail, parseEmail } from './email';
 import { type MailerEnv, mailerFromEnv } from './mailer';
 import { type AuthVariables, createSession, requireUser, revokeCurrentSession, setSessionCookie } from './session';
 import { consumeLoginToken, issueLoginToken } from './tokens';
+import { MAX_TURNSTILE_TOKEN_LENGTH, type TurnstileVerifier } from './turnstile';
 import { findOrCreateUser } from './users';
 
-export type AuthEnv = MailerEnv & { DB: D1Database };
+export type AuthEnv = MailerEnv & {
+  DB: D1Database;
+  /** IP のハッシュの鍵（シークレット、32文字以上） */
+  IP_HASH_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  /** 画面に渡す、公開してよいサイトキー */
+  TURNSTILE_SITE_KEY?: string;
+};
+
+export interface AuthRouteDeps {
+  verifyTurnstile: TurnstileVerifier;
+}
 
 const readJson = async (req: Request): Promise<Record<string, unknown> | null> => {
   try {
@@ -19,8 +32,22 @@ const readJson = async (req: Request): Promise<Record<string, unknown> | null> =
 
 const TOKEN_FORMAT = /^[A-Za-z0-9_-]{20,100}$/;
 
-export const createAuthRoute = () => {
+const hostnameOf = (origin: string): string | null => {
+  try {
+    return new URL(origin).hostname;
+  } catch {
+    return null;
+  }
+};
+
+export const createAuthRoute = (deps: AuthRouteDeps) => {
   const route = new Hono<{ Bindings: AuthEnv; Variables: AuthVariables }>();
+
+  route.get('/config', (c) => {
+    const siteKey = c.env.TURNSTILE_SITE_KEY;
+    if (!siteKey) return c.json({ error: 'unavailable' }, 503);
+    return c.json({ turnstileSiteKey: siteKey });
+  });
 
   route.post('/auth/login-link', async (c) => {
     const body = await readJson(c.req.raw);
@@ -29,14 +56,47 @@ export const createAuthRoute = () => {
     if (isDisposableEmail(email)) return c.json({ error: 'disposable_email' }, 400);
 
     const mailer = mailerFromEnv(c.env);
-    if (!mailer || !c.env.APP_ORIGIN) {
-      console.error(JSON.stringify({ event: 'auth_config_error' }));
+    const expectedHostname = c.env.APP_ORIGIN ? hostnameOf(c.env.APP_ORIGIN) : null;
+    const ipKey = c.env.IP_HASH_KEY;
+    const turnstileSecret = c.env.TURNSTILE_SECRET_KEY;
+    // 鍵の設定漏れで Turnstile や IP の上限が素通りにならないよう、どれか欠けていれば受け付けない
+    if (!mailer || !expectedHostname || !isUsableIpHashKey(ipKey) || !turnstileSecret) {
+      console.error(
+        JSON.stringify({
+          event: 'auth_config_error',
+          mailer: !!mailer,
+          appOrigin: !!expectedHostname,
+          ipHashKey: isUsableIpHashKey(ipKey),
+          turnstile: !!turnstileSecret,
+        }),
+      );
       return c.json({ error: 'unavailable' }, 503);
     }
 
-    // 上限に達していても同じ応答を返す。登録済みかどうかも応答からは分からないようにする
-    const token = await issueLoginToken(c.env.DB, email, Date.now());
-    if (token) {
+    const ip = clientIp(c.req.raw);
+    const turnstileToken = body?.turnstileToken;
+    if (
+      typeof turnstileToken !== 'string' ||
+      turnstileToken.length === 0 ||
+      turnstileToken.length > MAX_TURNSTILE_TOKEN_LENGTH ||
+      !(await deps.verifyTurnstile({
+        secret: turnstileSecret,
+        token: turnstileToken,
+        expectedHostname,
+        remoteIp: ip === UNKNOWN_IP ? null : ip,
+      }))
+    ) {
+      return c.json({ error: 'turnstile_failed' }, 403);
+    }
+
+    const issued = await issueLoginToken(c.env.DB, email, await ipHash(ipKey, ip), Date.now());
+    if (!issued.ok && issued.reason === 'ip_limited') {
+      console.warn(JSON.stringify({ event: 'login_link_ip_limited' }));
+      return c.json({ error: 'rate_limited' }, 429);
+    }
+    // メールアドレスの上限に達していても同じ応答を返す。登録済みかどうかも応答からは分からないようにする
+    if (issued.ok) {
+      const token = issued.token;
       // リンクは Host ヘッダではなく設定値から作る（Host を偽装したフィッシング用リンクを送らせないため）。
       // トークンは # 以降に置き、サーバのアクセスログや Referer に残らないようにする
       const url = `${c.env.APP_ORIGIN}/auth/verify.html#token=${token}`;
@@ -55,15 +115,24 @@ export const createAuthRoute = () => {
     const token = body?.token;
     if (typeof token !== 'string' || !TOKEN_FORMAT.test(token)) return c.json({ error: 'invalid_token' }, 400);
 
+    // トークンを消費する前に確かめる（設定漏れのせいでリンクを無駄にさせない）
+    const ipKey = c.env.IP_HASH_KEY;
+    if (!isUsableIpHashKey(ipKey)) {
+      console.error(JSON.stringify({ event: 'auth_config_error', ipHashKey: false }));
+      return c.json({ error: 'unavailable' }, 503);
+    }
+
     const now = Date.now();
     const email = await consumeLoginToken(c.env.DB, token, now);
     if (!email) return c.json({ error: 'invalid_token' }, 400);
 
-    const user = await findOrCreateUser(c.env.DB, email, now);
+    // 無償配布の IP は、リンクを開いた（アカウントを作った）側の IP で数える
+    const { user, created, granted } = await findOrCreateUser(c.env.DB, email, await ipHash(ipKey, clientIp(c.req.raw)), now);
+    if (created && !granted) console.warn(JSON.stringify({ event: 'signup_grant_withheld', userId: user.id }));
     if (user.status !== 'active') return c.json({ error: 'account_suspended' }, 403);
 
     setSessionCookie(c, await createSession(c.env.DB, user.id, now));
-    return c.json({ ok: true });
+    return c.json({ ok: true, created, granted });
   });
 
   route.post('/auth/logout', async (c) => {

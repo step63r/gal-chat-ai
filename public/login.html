@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ログイン | ギャルAIコンパニオン（仮）</title>
   <script src="/login.js" defer></script>
+  <!-- login.js を先に読み込み、onload で呼ばれる関数を用意しておく（defer は書いた順に実行される） -->
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&amp;onload=onTurnstileLoad" defer></script>
 </head>
 <body>
   <main>
@@ -13,7 +15,8 @@
     <form id="login-form">
       <label for="email">メールアドレス</label>
       <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-      <button type="submit">リンクを送る</button>
+      <div id="turnstile"></div>
+      <button type="submit" disabled>リンクを送る</button>
     </form>
     <p id="status" role="status"></p>
   </main>

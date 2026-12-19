@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
-import { type AuthEnv, createAuthRoute } from './auth/route';
+import { type AuthEnv, type AuthRouteDeps, createAuthRoute } from './auth/route';
 import { type AuthVariables, loadSession } from './auth/session';
+import { verifyTurnstile } from './auth/turnstile';
 import { type BillingEnv, type BillingRouteDeps, createBillingRoute } from './billing/route';
 import { gatewayFromEnv } from './billing/stripe';
 import { type WebhookEnv, createStripeWebhookRoute } from './billing/webhook-route';
@@ -10,8 +11,8 @@ import { providerFromEnv } from './llm';
 
 export type AppEnv = Env & ChatEnv & AuthEnv & WebhookEnv & BillingEnv;
 
-// 外部サービス（LLM、Stripe）はテストで差し替えられるようにする
-export type AppDeps = ChatRouteDeps & Partial<BillingRouteDeps>;
+// 外部サービス（LLM、Stripe、Turnstile）はテストで差し替えられるようにする
+export type AppDeps = ChatRouteDeps & Partial<BillingRouteDeps> & Partial<AuthRouteDeps>;
 
 export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   const app = new Hono<{ Bindings: AppEnv; Variables: AuthVariables }>();
@@ -21,7 +22,7 @@ export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   app.use('/api/*', loadSession);
 
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
-  app.route('/api', createAuthRoute());
+  app.route('/api', createAuthRoute({ verifyTurnstile: deps.verifyTurnstile ?? verifyTurnstile }));
   app.route('/api/chat', createChatRoute(deps));
   app.route('/api/stripe', createStripeWebhookRoute());
   app.route('/api/billing', createBillingRoute({ getStripe: deps.getStripe ?? gatewayFromEnv }));
