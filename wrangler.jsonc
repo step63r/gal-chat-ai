@@ -1,72 +1,100 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "gal-chat-ai",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-19",
-  "upload_source_maps": true,
-  // 誤デプロイで *.workers.dev に公開されるのを防ぐ。公開先はユーザの許可後に決める。
-  "workers_dev": false,
-  "vars": {
-    // "mock" は API を呼ばない（課金なし）。実 API を使うときは .dev.vars で "anthropic" に上書きする。
-    "LLM_PROVIDER": "mock",
-    // 自サイトのオリジン。ログインリンクの組み立てと、CSRF 対策の Origin 照合に使う
-    "APP_ORIGIN": "http://localhost:8787",
-    // "log" はメールを送らずリンクをログに出す開発用（APP_ORIGIN がローカルのときだけ有効）
-    "MAILER": "log",
-    // Turnstile のサイトキー（公開してよい値）。これは Cloudflare が公開しているテスト用の値で、必ず成功する。
-    // 本物のウィジェットは公開の準備（M9）で作り、ここを差し替える
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "gal-chat-ai",
-      // ローカル専用の仮の ID。Cloudflare 上のデータベースは公開準備まで作らない（作成はユーザの許可後）。
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
-  ],
-  // 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）は UTC 18:00（日本時間 03:00）。
-  // 期限を過ぎたクレジットの失効（src/credits/expiry.ts）は UTC 18:30。値は src/config/credits.ts の expireCron と合わせる
-  "triggers": { "crons": ["0 18 * * *", "30 18 * * *"] },
-  // 画面の TypeScript（web/）を public/js/ にまとめる。wrangler dev / deploy のたびに実行される
-  "build": { "command": "npm run build:web", "watch_dir": "web" },
-  "assets": {
-    "directory": "./public/",
-    "binding": "ASSETS",
-    // API だけ Worker を通し、静的ファイルは Worker を起動せずに配信する（呼び出し回数と課金を抑える）。
-    "run_worker_first": ["/api/*"]
-  },
-  // 本番用の設定（`--env production` のときだけ使う）。まだデプロイしない（ユーザの許可後）。
-  // REPLACE-ME の値は、公開の手順書（docs/launch-runbook.md）に沿って差し替える。差し替えないままでは動かない値にしてある。
-  // vars と D1 は環境ごとに引き継がれないので、ここで全部書く（開発用の mock・log・テスト用のキーを本番に持ち込まないため）。
-  // シークレット（ANTHROPIC_API_KEY、HISTORY_SIGNING_KEY、IP_HASH_KEY、TURNSTILE_SECRET_KEY、STRIPE_*、AWS_*）は
-  // `wrangler secret put <名前> --env production` で入れる。
-  "env": {
-    "production": {
-      "workers_dev": false,
-      "vars": {
-        "LLM_PROVIDER": "anthropic",
-        "APP_ORIGIN": "https://REPLACE-ME.invalid",
-        "MAILER": "ses",
-        "SES_REGION": "ap-northeast-1",
-        "SES_FROM": "GAL Chat AI <no-reply@REPLACE-ME.invalid>",
-        "TURNSTILE_SITE_KEY": "REPLACE-ME"
-      },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "gal-chat-ai-production",
-          "database_id": "REPLACE-ME",
-          "migrations_dir": "migrations"
-        }
-      ],
-      "triggers": { "crons": ["0 18 * * *", "30 18 * * *"] },
-      "assets": {
-        "directory": "./public/",
-        "binding": "ASSETS",
-        "run_worker_first": ["/api/*"]
-      }
-    }
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "gal-chat-ai",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-19",
+	"upload_source_maps": true,
+	// 誤デプロイで *.workers.dev に公開されるのを防ぐ。公開先はユーザの許可後に決める。
+	"workers_dev": false,
+	"vars": {
+		// "mock" は API を呼ばない（課金なし）。実 API を使うときは .dev.vars で "anthropic" に上書きする。
+		"LLM_PROVIDER": "mock",
+		// 自サイトのオリジン。ログインリンクの組み立てと、CSRF 対策の Origin 照合に使う
+		"APP_ORIGIN": "http://localhost:8787",
+		// "log" はメールを送らずリンクをログに出す開発用（APP_ORIGIN がローカルのときだけ有効）
+		"MAILER": "log",
+		// Turnstile のサイトキー（公開してよい値）。これは Cloudflare が公開しているテスト用の値で、必ず成功する。
+		// 本物のウィジェットは公開の準備（M9）で作り、ここを差し替える
+		"TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "gal-chat-ai",
+			// ローカル専用の仮の ID。Cloudflare 上のデータベースは公開準備まで作らない（作成はユーザの許可後）。
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		},
+		{
+			"binding": "gal_chat_ai_production",
+			"database_name": "gal-chat-ai-production",
+			"database_id": "2086ea61-0ea7-4490-90e0-03a34c4b029f"
+		}
+	],
+	// 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）は UTC 18:00（日本時間 03:00）。
+	// 期限を過ぎたクレジットの失効（src/credits/expiry.ts）は UTC 18:30。値は src/config/credits.ts の expireCron と合わせる
+	"triggers": {
+		"crons": [
+			"0 18 * * *",
+			"30 18 * * *"
+		]
+	},
+	// 画面の TypeScript（web/）を public/js/ にまとめる。wrangler dev / deploy のたびに実行される
+	"build": {
+		"command": "npm run build:web",
+		"watch_dir": "web"
+	},
+	"assets": {
+		"directory": "./public/",
+		"binding": "ASSETS",
+		// API だけ Worker を通し、静的ファイルは Worker を起動せずに配信する（呼び出し回数と課金を抑える）。
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	// 本番用の設定（`--env production` のときだけ使う）。まだデプロイしない（ユーザの許可後）。
+	// REPLACE-ME の値は、公開の手順書（docs/launch-runbook.md）に沿って差し替える。差し替えないままでは動かない値にしてある。
+	// vars と D1 は環境ごとに引き継がれないので、ここで全部書く（開発用の mock・log・テスト用のキーを本番に持ち込まないため）。
+	// シークレット（ANTHROPIC_API_KEY、HISTORY_SIGNING_KEY、IP_HASH_KEY、TURNSTILE_SECRET_KEY、STRIPE_*、AWS_*）は
+	// `wrangler secret put <名前> --env production` で入れる。
+	"env": {
+		"production": {
+			"workers_dev": false,
+			"vars": {
+				"LLM_PROVIDER": "anthropic",
+				"APP_ORIGIN": "https://gal-chat.jp",
+				"MAILER": "ses",
+				"SES_REGION": "ap-northeast-1",
+				"SES_FROM": "GAL Chat AI <no-reply@gal-chat.jp>",
+				"TURNSTILE_SITE_KEY": "REPLACE-ME",
+				"routes": [
+					{
+						"pattern": "gal-chat.jp",
+						"custom_domain": true
+					}
+				],
+			},
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "gal-chat-ai-production",
+					"database_id": "2086ea61-0ea7-4490-90e0-03a34c4b029f",
+					"migrations_dir": "migrations"
+				}
+			],
+			"triggers": {
+				"crons": [
+					"0 18 * * *",
+					"30 18 * * *"
+				]
+			},
+			"assets": {
+				"directory": "./public/",
+				"binding": "ASSETS",
+				"run_worker_first": [
+					"/api/*"
+				]
+			}
+		}
+	}
 }
