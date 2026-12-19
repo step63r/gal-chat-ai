@@ -7,6 +7,7 @@ import { gatewayFromEnv } from './billing/stripe';
 import { type WebhookEnv, createStripeWebhookRoute } from './billing/webhook-route';
 import { type ChatEnv, type ChatRouteDeps, createChatRoute } from './chat/route';
 import { requestGuard } from './lib/request-guard';
+import { supportCategoryLabels, supportConfig } from './config/support';
 import { providerFromEnv } from './llm';
 
 export type AppEnv = Env & ChatEnv & AuthEnv & WebhookEnv & BillingEnv;
@@ -22,6 +23,14 @@ export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   app.use('/api/*', loadSession);
 
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
+  // 重い相談のときの公的な相談窓口。困っている人がすぐ見られるよう、ログインなしで返す
+  app.get('/api/support', (c) =>
+    c.json({
+      checkedAt: supportConfig.checkedAt,
+      categories: supportCategoryLabels,
+      contacts: supportConfig.contacts.map(({ source: _source, ...rest }) => rest),
+    }),
+  );
   app.route('/api', createAuthRoute({ verifyTurnstile: deps.verifyTurnstile ?? verifyTurnstile }));
   app.route('/api/chat', createChatRoute(deps));
   app.route('/api/stripe', createStripeWebhookRoute());

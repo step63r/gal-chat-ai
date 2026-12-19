@@ -5,7 +5,7 @@ import { type AuthVariables, requireUser } from '../auth/session';
 import { chatPauseReason, estimateCostMicroUsd, recordUsage } from '../budget/usage';
 import { llmConfig } from '../config/llm';
 import { completeChat, refundChat, reserveChat } from '../credits/ledger';
-import { createCanaryGuard } from '../llm/canary';
+import { type LeakReason, createOutputGuard } from '../llm/output-guard';
 import { LlmError, type LlmEnv, type LlmProvider, type StopReason, type Usage } from '../llm';
 import { buildMessages, canonicalize, parseChatInput } from './input';
 import { renderSystemPrompt, systemPromptCanary } from './prompt';
@@ -105,8 +105,9 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
 
       return streamSSE(c, async (stream) => {
         stream.onAbort(() => upstream.abort());
-        const guard = createCanaryGuard(systemPromptCanary);
+        const guard = createOutputGuard({ systemPrompt: system, canary: systemPromptCanary });
         let outcome: Outcome = 'ok';
+        let blockReason: LeakReason | undefined;
         let stopReason: StopReason | undefined;
         let usage: Usage | undefined;
         let errorKind: string | undefined;
@@ -124,6 +125,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               const { emit, leaked } = guard.push(ev.text);
               if (leaked) {
                 outcome = 'blocked';
+                blockReason = leaked;
                 upstream.abort();
                 // クライアントはこのイベントを受けたら、表示中の途中の返答を破棄する
                 await stream.writeSSE({ event: 'error', data: JSON.stringify({ code: 'blocked' }) });
@@ -202,6 +204,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               provider: provider.name,
               status: outcome,
               stopReason,
+              blockReason,
               errorKind,
               refunded: refund,
               usage,
