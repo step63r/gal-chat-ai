@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { type TurnstileInput, createTurnstileVerifier } from '../src/auth/turnstile';
 import { providerFromEnv } from '../src/llm';
-import { TURNSTILE_OK, postJson, randomTestIp, testEnv, uniqueEmail } from './helpers/auth';
+import { CONSENT, TURNSTILE_OK, postJson, randomTestIp, testEnv, uniqueEmail } from './helpers/auth';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -106,7 +106,7 @@ describe('POST /api/auth/login-link の Turnstile', () => {
   it('検証に失敗したら 403 で、メールを送らない', async () => {
     const { app } = setup(false);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), turnstileToken: 'bad' });
+    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), turnstileToken: 'bad', ...CONSENT });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'turnstile_failed' });
     expect(mailLogs(log)).toBe(0);
@@ -120,7 +120,7 @@ describe('POST /api/auth/login-link の Turnstile', () => {
   ])('%s は検証を呼ばずに 403', async (_, extra) => {
     const { app, seen } = setup(true);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), ...extra });
+    const res = await postJson(app, '/api/auth/login-link', { email: uniqueEmail(), ...CONSENT, ...extra });
     expect(res.status).toBe(403);
     expect(seen).toHaveLength(0);
     expect(mailLogs(log)).toBe(0);
@@ -133,7 +133,7 @@ describe('POST /api/auth/login-link の Turnstile', () => {
     const res = await postJson(
       app,
       '/api/auth/login-link',
-      { email: uniqueEmail(), turnstileToken: TURNSTILE_OK },
+      { email: uniqueEmail(), turnstileToken: TURNSTILE_OK, ...CONSENT },
       { 'cf-connecting-ip': ip },
     );
     expect(res.status).toBe(200);
@@ -148,7 +148,7 @@ describe('POST /api/auth/login-link の Turnstile', () => {
     const res = await postJson(
       app,
       '/api/auth/login-link',
-      { email: uniqueEmail(), turnstileToken: TURNSTILE_OK },
+      { email: uniqueEmail(), turnstileToken: TURNSTILE_OK, ...CONSENT },
       {},
       { ...testEnv, TURNSTILE_SECRET_KEY: '' },
     );

@@ -15,6 +15,17 @@ export interface UserRecord {
 const findByEmail = (db: D1Database, email: string) =>
   db.prepare(`SELECT id, email, role, status FROM users WHERE email = ?`).bind(email).first<UserRecord>();
 
+/** 本人確認（リンクを開いたこと）が済んだ時点で記録する、規約への同意と年齢の確認 */
+export interface Consent {
+  termsVersion: string;
+}
+
+const recordConsent = (db: D1Database, userId: string, consent: Consent, now: number) =>
+  db
+    .prepare(`UPDATE users SET terms_version = ?1, terms_agreed_at = ?2, age_confirmed_at = ?2 WHERE id = ?3`)
+    .bind(consent.termsVersion, now, userId)
+    .run();
+
 export interface FindOrCreateResult {
   user: UserRecord;
   created: boolean;
@@ -27,15 +38,20 @@ export interface FindOrCreateResult {
  * 無償配布の冪等キーは「正規化したメールアドレス」のハッシュなので、
  * 別名（+タグや Gmail のドット違い）や、退会後の再登録では2回目を配らない。
  * 同じ IP から24時間に配布できるアカウント数にも上限がある。超えた場合もアカウントは作る。
+ * 規約への同意と年齢の確認は、新しいユーザなら作成と同じ batch で、既存のユーザなら更新で記録する。
  */
 export const findOrCreateUser = async (
   db: D1Database,
   email: string,
   ipHash: string,
   now: number,
+  consent: Consent,
 ): Promise<FindOrCreateResult> => {
   const existing = await findByEmail(db, email);
-  if (existing) return { user: existing, created: false, granted: false };
+  if (existing) {
+    await recordConsent(db, existing.id, consent, now);
+    return { user: existing, created: false, granted: false };
+  }
 
   const id = crypto.randomUUID();
   const grantRef = await sha256Hex(grantKey(email));
@@ -43,7 +59,12 @@ export const findOrCreateUser = async (
   let results: D1Result[];
   try {
     results = await db.batch([
-      db.prepare(`INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)`).bind(id, email, now),
+      db
+        .prepare(
+          `INSERT INTO users (id, email, created_at, terms_version, terms_agreed_at, age_confirmed_at)
+           VALUES (?1, ?2, ?3, ?4, ?3, ?3)`,
+        )
+        .bind(id, email, now, consent.termsVersion),
       db
         .prepare(`INSERT INTO auth_identities (provider, subject, user_id, created_at) VALUES ('email', ?, ?, ?)`)
         .bind(email, id, now),
@@ -75,7 +96,10 @@ export const findOrCreateUser = async (
   } catch (err) {
     // 同じアドレスで同時に登録された場合は、メールアドレスの UNIQUE 制約で負けた側がここに来る
     const raced = await findByEmail(db, email);
-    if (raced) return { user: raced, created: false, granted: false };
+    if (raced) {
+      await recordConsent(db, raced.id, consent, now);
+      return { user: raced, created: false, granted: false };
+    }
     throw err;
   }
   const granted = results[3]?.meta.changes === 1;

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { vi } from 'vitest';
 import { createApp } from '../../src/app';
 import type { TurnstileVerifier } from '../../src/auth/turnstile';
+import { legalConfig } from '../../src/config/legal';
 import { providerFromEnv } from '../../src/llm';
 
 export const ORIGIN = 'http://localhost:8787';
@@ -16,6 +17,9 @@ export const testEnv = {
 };
 
 type App = ReturnType<typeof createApp>;
+
+/** ログインリンクの発行に必要な、18歳以上の確認と今の版の規約への同意 */
+export const CONSENT = { ageConfirmed: true, termsVersion: legalConfig.termsVersion } as const;
 
 /** フェイクの Turnstile が通すトークン。これ以外は失敗にする */
 export const TURNSTILE_OK = 'test-turnstile-ok';
@@ -58,7 +62,7 @@ export const requestLoginToken = async (
 ): Promise<string | null> => {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {
-    const res = await postJson(app, '/api/auth/login-link', { email, turnstileToken: TURNSTILE_OK }, headers);
+    const res = await postJson(app, '/api/auth/login-link', { email, turnstileToken: TURNSTILE_OK, ...CONSENT }, headers);
     if (res.status !== 200) return null;
     for (const call of log.mock.calls) {
       const entry = JSON.parse(String(call[0]));

@@ -12,14 +12,16 @@ export const issueLoginToken = async (
   email: string,
   ipHash: string,
   now: number,
+  /** 画面で同意した規約の版。18歳以上の確認とあわせて、呼び出し側で検証済みのもの */
+  termsVersion: string,
 ): Promise<IssueResult> => {
   const token = randomToken();
   const byEmail = authConfig.loginLinkLimit;
   const byIp = authConfig.loginLinkIpLimit;
   const res = await db
     .prepare(
-      `INSERT INTO login_tokens (token_hash, email, expires_at, created_at, ip_hash)
-       SELECT ?1, ?2, ?3, ?4, ?5
+      `INSERT INTO login_tokens (token_hash, email, expires_at, created_at, ip_hash, terms_version)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?10
         WHERE (SELECT COUNT(*) FROM login_tokens WHERE email = ?2 AND created_at > ?6) < ?7
           AND (SELECT COUNT(*) FROM login_tokens WHERE ip_hash = ?5 AND created_at > ?8) < ?9`,
     )
@@ -33,6 +35,7 @@ export const issueLoginToken = async (
       byEmail.max,
       now - byIp.windowMs,
       byIp.max,
+      termsVersion,
     )
     .run();
   if (res.meta.changes === 1) return { ok: true, token };
@@ -45,15 +48,24 @@ export const issueLoginToken = async (
   return { ok: false, reason: (ipCount?.n ?? 0) >= byIp.max ? 'ip_limited' : 'email_limited' };
 };
 
-/** トークンを消費してメールアドレスを返す。未使用・期限内でなければ null。1つの文で消費するので二重使用できない */
-export const consumeLoginToken = async (db: D1Database, token: string, now: number): Promise<string | null> => {
+export interface ConsumedToken {
+  email: string;
+  /** 発行時に同意した規約の版 */
+  termsVersion: string;
+}
+
+/**
+ * トークンを消費して、メールアドレスと同意した規約の版を返す。未使用・期限内でなければ null。
+ * 1つの文で消費するので二重使用できない。同意の記録がないトークンは使えない
+ */
+export const consumeLoginToken = async (db: D1Database, token: string, now: number): Promise<ConsumedToken | null> => {
   const row = await db
     .prepare(
       `UPDATE login_tokens SET used_at = ?1
-        WHERE token_hash = ?2 AND used_at IS NULL AND expires_at > ?1
-        RETURNING email`,
+        WHERE token_hash = ?2 AND used_at IS NULL AND expires_at > ?1 AND terms_version IS NOT NULL
+        RETURNING email, terms_version AS termsVersion`,
     )
     .bind(now, await sha256Hex(token))
-    .first<{ email: string }>();
-  return row?.email ?? null;
+    .first<ConsumedToken>();
+  return row ?? null;
 };

@@ -5,6 +5,7 @@ import { creditConfig } from '../src/config/credits';
 import { getBalance, ledgerSum } from '../src/credits/ledger';
 import { ipHash, normalizeIp } from '../src/lib/ip';
 import {
+  CONSENT,
   TURNSTILE_OK,
   createAuthTestApp,
   postJson,
@@ -22,7 +23,7 @@ const KEY = testEnv.IP_HASH_KEY;
 afterEach(() => vi.restoreAllMocks());
 
 const linkFrom = (ip: string, email = uniqueEmail()) =>
-  postJson(app, '/api/auth/login-link', { email, turnstileToken: TURNSTILE_OK }, { 'cf-connecting-ip': ip });
+  postJson(app, '/api/auth/login-link', { email, turnstileToken: TURNSTILE_OK, ...CONSENT }, { 'cf-connecting-ip': ip });
 
 /** ip から登録して、verify の応答とユーザ ID を返す */
 const signupFrom = async (ip: string) => {
@@ -145,7 +146,7 @@ describe('ログインリンクの IP ごとの上限', () => {
       const res = await postJson(
         app,
         '/api/auth/login-link',
-        { email: uniqueEmail(), turnstileToken: TURNSTILE_OK },
+        { email: uniqueEmail(), turnstileToken: TURNSTILE_OK, ...CONSENT },
         {},
         { ...testEnv, IP_HASH_KEY },
       );

@@ -1,3 +1,4 @@
+import { legalConfig } from '../../src/config/legal';
 import { byId, postJson } from '../lib/dom';
 
 interface TurnstileApi {
@@ -25,10 +26,19 @@ declare global {
 const form = byId<HTMLFormElement>('login-form');
 const status = byId('status');
 const emailInput = byId<HTMLInputElement>('email');
-const button = form.querySelector('button') as HTMLButtonElement;
+const ageInput = byId<HTMLInputElement>('age-confirmed');
+const termsInput = byId<HTMLInputElement>('terms-agreed');
+const button = form.querySelector('button[type="submit"]') as HTMLButtonElement;
 
 let widgetId: string | null = null;
 let turnstileToken: string | null = null;
+
+// 送れるのは、Turnstile を通り、2つのチェックが両方入っているときだけ（サーバ側でも確かめる）
+const updateButton = () => {
+  button.disabled = !(turnstileToken && ageInput.checked && termsInput.checked);
+};
+ageInput.addEventListener('change', updateButton);
+termsInput.addEventListener('change', updateButton);
 
 // Turnstile のスクリプトは ?onload=onTurnstileLoad で、グローバルの関数を呼ぶ。
 // このファイルは関数の中に閉じ込めてビルドされるので、window に明示的に置く。
@@ -52,15 +62,15 @@ Promise.all([siteKey, turnstileLoaded])
       theme: 'dark',
       callback: (token) => {
         turnstileToken = token;
-        button.disabled = false;
+        updateButton();
       },
       'expired-callback': () => {
         turnstileToken = null;
-        button.disabled = true;
+        updateButton();
       },
       'error-callback': () => {
         turnstileToken = null;
-        button.disabled = true;
+        updateButton();
         status.textContent = '確認の読み込みに失敗しました。ページを再読み込みしてください。';
       },
     });
@@ -69,23 +79,40 @@ Promise.all([siteKey, turnstileLoaded])
     status.textContent = '確認の読み込みに失敗しました。時間をおいて再読み込みしてください。';
   });
 
+const errorCode = async (res: Response): Promise<string | null> => {
+  try {
+    const body = (await res.json()) as { error?: unknown };
+    return typeof body.error === 'string' ? body.error : null;
+  } catch {
+    return null;
+  }
+};
+
 form.addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  if (!turnstileToken) return;
+  if (!turnstileToken || !ageInput.checked || !termsInput.checked) return;
   button.disabled = true;
   status.textContent = '送信中…';
   try {
-    const res = await postJson('/api/auth/login-link', { email: emailInput.value, turnstileToken });
+    const res = await postJson('/api/auth/login-link', {
+      email: emailInput.value,
+      turnstileToken,
+      ageConfirmed: ageInput.checked,
+      termsVersion: legalConfig.termsVersion,
+    });
+    const error = res.ok ? null : await errorCode(res);
     // 登録済みかどうかで応答を変えない仕様なので、成功時の文言も一つにする
     status.textContent = res.ok
       ? 'メールを確認してください。届いたリンクは15分間有効です。'
-      : res.status === 400
-        ? 'このメールアドレスは使えません。'
-        : res.status === 403
-          ? '確認に失敗しました。もう一度試してください。'
-          : res.status === 429
-            ? '短い時間に送信が多すぎます。しばらく時間をおいて試してください。'
-            : 'エラーが発生しました。時間をおいて試してください。';
+      : error === 'consent_required'
+        ? '利用規約が更新されました。ページを再読み込みして、内容を確認してください。'
+        : res.status === 400
+          ? 'このメールアドレスは使えません。'
+          : res.status === 403
+            ? '確認に失敗しました。もう一度試してください。'
+            : res.status === 429
+              ? '短い時間に送信が多すぎます。しばらく時間をおいて試してください。'
+              : 'エラーが発生しました。時間をおいて試してください。';
   } catch {
     status.textContent = '通信に失敗しました。';
   } finally {

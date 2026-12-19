@@ -13,5 +13,5 @@
     "types": []
   },
   // 上限値などはサーバと同じ設定ファイルを読む（src/config は Workers の API を使わない）
-  "include": ["./**/*.ts", "../src/config/llm.ts"]
+  "include": ["./**/*.ts", "../src/config/llm.ts", "../src/config/legal.ts"]
 }

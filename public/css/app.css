@@ -256,6 +256,18 @@ textarea:focus {
   color: var(--muted);
 }
 
+/* 法務のページへのリンク（プライバシーポリシーはトップから1回の操作で届く場所に置く必要がある） */
+.menu-legal {
+  list-style: none;
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.menu-legal a {
+  color: var(--muted);
+}
+
 /* ログアウトはメニューの一番下に固定する */
 .menu-foot {
   margin-top: auto;
@@ -473,4 +485,105 @@ body.chat-page {
 
 #packs button {
   width: 100%;
+}
+
+/* ログインの同意のチェック */
+.consent {
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.consent label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.25rem 0;
+}
+
+.consent input[type="checkbox"] {
+  width: auto;
+  margin-top: 0.4rem;
+  accent-color: var(--accent);
+}
+
+/* 法務のページへのリンク（ログイン・購入の画面の下部） */
+.legal-links {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.8rem;
+}
+
+.legal-links a {
+  color: var(--muted);
+}
+
+/* 購入の前の確認事項・法務のページ */
+.purchase-terms {
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.purchase-terms h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.purchase-terms dt,
+.legal-table th {
+  font-weight: bold;
+}
+
+.purchase-terms dd {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+.legal-doc h2 {
+  margin-top: 1.75rem;
+  font-size: 1.05rem;
+}
+
+.legal-doc li {
+  margin: 0.25rem 0;
+}
+
+/* 雛形であることの注記。確定するまで目立たせておく */
+.draft-note {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--danger);
+  border-radius: 0.5rem;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-table th {
+  width: 32%;
+  background: var(--surface);
+}
+
+.table-scroll {
+  overflow-x: auto;
 }

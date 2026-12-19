@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { legalConfig } from '../config/legal';
 import { getBalance } from '../credits/ledger';
 import { UNKNOWN_IP, clientIp, ipHash, isUsableIpHashKey } from '../lib/ip';
 import { isDisposableEmail, parseEmail } from './email';
@@ -54,6 +55,12 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
     const email = parseEmail(body?.email);
     if (!email) return c.json({ error: 'invalid_email' }, 400);
     if (isDisposableEmail(email)) return c.json({ error: 'disposable_email' }, 400);
+    // 18歳以上であることと、今の版の規約への同意がなければ受け付けない。
+    // 古い版の画面からの送信も、新しい規約を見せ直すために拒否する。
+    // Turnstile より先に確かめ、ユーザが解いたチャレンジを無駄にしない
+    if (body?.ageConfirmed !== true || body?.termsVersion !== legalConfig.termsVersion) {
+      return c.json({ error: 'consent_required' }, 400);
+    }
 
     const mailer = mailerFromEnv(c.env);
     const expectedHostname = c.env.APP_ORIGIN ? hostnameOf(c.env.APP_ORIGIN) : null;
@@ -89,7 +96,7 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
       return c.json({ error: 'turnstile_failed' }, 403);
     }
 
-    const issued = await issueLoginToken(c.env.DB, email, await ipHash(ipKey, ip), Date.now());
+    const issued = await issueLoginToken(c.env.DB, email, await ipHash(ipKey, ip), Date.now(), legalConfig.termsVersion);
     if (!issued.ok && issued.reason === 'ip_limited') {
       console.warn(JSON.stringify({ event: 'login_link_ip_limited' }));
       return c.json({ error: 'rate_limited' }, 429);
@@ -123,11 +130,17 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
     }
 
     const now = Date.now();
-    const email = await consumeLoginToken(c.env.DB, token, now);
-    if (!email) return c.json({ error: 'invalid_token' }, 400);
+    const consumed = await consumeLoginToken(c.env.DB, token, now);
+    if (!consumed) return c.json({ error: 'invalid_token' }, 400);
 
     // 無償配布の IP は、リンクを開いた（アカウントを作った）側の IP で数える
-    const { user, created, granted } = await findOrCreateUser(c.env.DB, email, await ipHash(ipKey, clientIp(c.req.raw)), now);
+    const { user, created, granted } = await findOrCreateUser(
+      c.env.DB,
+      consumed.email,
+      await ipHash(ipKey, clientIp(c.req.raw)),
+      now,
+      { termsVersion: consumed.termsVersion },
+    );
     if (created && !granted) console.warn(JSON.stringify({ event: 'signup_grant_withheld', userId: user.id }));
     if (user.status !== 'active') return c.json({ error: 'account_suspended' }, 403);
 

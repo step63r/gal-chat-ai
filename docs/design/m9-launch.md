@@ -211,6 +211,16 @@ CLAUDE.md 7章・10章の9。**この文書は法的な助言ではない。** �
 - `wrangler.jsonc` に `env.production` を追加した。`APP_ORIGIN`・`SES_FROM`・`TURNSTILE_SITE_KEY`・`database_id` は `REPLACE-ME` の仮の値で、差し替えないと動かない。`wrangler deploy --dry-run --env production` で組み立てられることを確認した（デプロイはしていない）。
 - 実際の送信は、AWS の準備（IAM ユーザ、送信元の確認、サンドボックスの確認済みの宛先）のあとに、許可を得て一度だけ試す。
 
+### 5.2 9b の結果（2026-12-19、実装済み）
+
+- 法務のページの雛形：`public/terms.html`、`public/privacy.html`、`public/legal.html`。`【記入】`（運営者が埋める）と `【要確認】`（専門家などに確認する）の印を付け、冒頭に「雛形なので確定まで公開しない」と書いた。
+- リンク：会話画面のメニュー、ログイン画面と購入画面の下部から、3つのページに1回の操作で行ける。
+- 同意：規約の版は `src/config/legal.ts` の `termsVersion`。ログイン画面に「18歳以上です」と「利用規約とプライバシーポリシー（外国にある第三者への個人データの提供を含む）に同意します」のチェックを置いた。
+  - `POST /api/auth/login-link` は、`ageConfirmed === true` で、かつ `termsVersion` が今の版と一致しなければ、400 `consent_required` を返す。Turnstile の検証より前に確かめる。
+  - 同意した版は `login_tokens.terms_version` に持ち、リンクを開いたときに `users` の `terms_version`・`terms_agreed_at`・`age_confirmed_at` に記録する（新しいユーザは作成と同じ batch、既存のユーザは更新）。版のないトークンではログインできない（マイグレーション `0005_consent.sql`）。
+  - 登録済みかどうかを応答から分からないようにしているので、ログインのたびに同意を求め、記録を新しくする。
+- 購入画面：特定商取引法の最終確認画面の表示事項（分量と価格、支払の方法と時期、付与の時期、有効期限、撤回・返品）を載せた。有効期限（購入日から6か月）は 9c で実装する。
+
 ---
 
 ## 6. 確認できなかったこと（まとめ）

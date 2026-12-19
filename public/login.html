@@ -19,10 +19,20 @@
     <form id="login-form">
       <label for="email">メールアドレス</label>
       <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <fieldset class="consent">
+        <legend class="visually-hidden">確認と同意</legend>
+        <label><input id="age-confirmed" type="checkbox" required> 18歳以上です</label>
+        <label><input id="terms-agreed" type="checkbox" required> <a href="/terms" target="_blank" rel="noopener">利用規約</a>と<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>（外国にある第三者への個人データの提供を含む）に同意します</label>
+      </fieldset>
       <div id="turnstile"></div>
       <button type="submit" disabled>リンクを送る</button>
     </form>
     <p id="status" role="status"></p>
   </main>
+  <footer class="legal-links">
+    <a href="/terms">利用規約</a>
+    <a href="/privacy">プライバシーポリシー</a>
+    <a href="/legal">特定商取引法に基づく表記</a>
+  </footer>
 </body>
 </html>
