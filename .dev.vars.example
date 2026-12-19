@@ -3,6 +3,12 @@
 # Stripe は必ずテストモードのキー（sk_test_ / whsec_）を使う。
 
 ANTHROPIC_API_KEY=
+
+# wrangler.jsonc の vars をローカルだけ上書きする（非シークレット）。
+# LLM_PROVIDER=anthropic で実 API を呼ぶ（課金あり）。未指定なら mock。
+# LLM_PROVIDER=anthropic
+# 認証ができるまでの開発用。true のときだけ /api/chat が使える。
+# DEV_UNAUTHENTICATED_CHAT=true
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 TURNSTILE_SECRET_KEY=

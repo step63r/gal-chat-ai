@@ -6,6 +6,12 @@
   "upload_source_maps": true,
   // 誤デプロイで *.workers.dev に公開されるのを防ぐ。公開先はユーザの許可後に決める。
   "workers_dev": false,
+  "vars": {
+    // "mock" は API を呼ばない（課金なし）。実 API を使うときは .dev.vars で "anthropic" に上書きする。
+    "LLM_PROVIDER": "mock",
+    // 認証（マイルストーン4）ができるまでの開発用の入口。既定は閉じておき、.dev.vars でだけ開ける。
+    "DEV_UNAUTHENTICATED_CHAT": "false"
+  },
   "assets": {
     "directory": "./public/",
     "binding": "ASSETS",

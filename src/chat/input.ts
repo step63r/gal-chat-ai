@@ -1,0 +1,64 @@
+import { chatLimits } from '../config/llm';
+import type { ChatTurn } from '../llm/types';
+
+export type InputError =
+  | 'invalid_body'
+  | 'empty_message'
+  | 'message_too_long'
+  | 'invalid_history'
+  | 'history_too_large';
+
+export type ParseResult = { ok: true; message: string; history: ChatTurn[] } | { ok: false; error: InputError };
+
+// 改行とタブ以外の制御文字を除く。表示崩れや、ログ・画面側での予期しない解釈を避けるため
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+const normalize = (s: string): string => s.replace(/\r\n?/g, '\n').replace(CONTROL_CHARS, '');
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+/**
+ * クライアントから届いた本文を検証する。
+ * 履歴は user で始まり assistant で終わる交互の並びに限る（このあと今回の user 入力を足すため）。
+ */
+export const parseChatInput = (body: unknown): ParseResult => {
+  if (!isRecord(body) || typeof body.message !== 'string') return { ok: false, error: 'invalid_body' };
+
+  const message = normalize(body.message).trim();
+  if (message.length === 0) return { ok: false, error: 'empty_message' };
+  if (message.length > chatLimits.maxInputChars) return { ok: false, error: 'message_too_long' };
+
+  const rawHistory = body.history ?? [];
+  if (!Array.isArray(rawHistory)) return { ok: false, error: 'invalid_history' };
+  if (rawHistory.length > chatLimits.maxHistoryItemsAccepted) return { ok: false, error: 'history_too_large' };
+
+  const history: ChatTurn[] = [];
+  for (const [i, item] of rawHistory.entries()) {
+    if (!isRecord(item) || typeof item.content !== 'string') return { ok: false, error: 'invalid_history' };
+    const expectedRole = i % 2 === 0 ? 'user' : 'assistant';
+    if (item.role !== expectedRole) return { ok: false, error: 'invalid_history' };
+    const content = normalize(item.content).trim();
+    if (content.length === 0) return { ok: false, error: 'invalid_history' };
+    if (content.length > chatLimits.maxHistoryItemChars) return { ok: false, error: 'history_too_large' };
+    history.push({ role: expectedRole, content });
+  }
+  if (history.length % 2 !== 0) return { ok: false, error: 'invalid_history' };
+
+  return { ok: true, message, history };
+};
+
+/**
+ * LLM に渡す messages を組み立てる。履歴が上限を超えたら、古い往復（user + assistant の組）から捨てる。
+ * 組で捨てるので、messages は常に user で始まる。
+ */
+export const buildMessages = (history: ChatTurn[], message: string): ChatTurn[] => {
+  let start = 0;
+  const charsFrom = (from: number) => history.slice(from).reduce((sum, t) => sum + t.content.length, 0);
+  while (
+    start < history.length &&
+    (history.length - start > chatLimits.maxHistoryMessages || charsFrom(start) > chatLimits.maxHistoryChars)
+  ) {
+    start += 2;
+  }
+  return [...history.slice(start), { role: 'user', content: message }];
+};

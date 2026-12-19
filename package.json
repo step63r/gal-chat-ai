@@ -7,9 +7,10 @@
     "dev": "wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types --strict-vars=false"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "hono": "^5.0.3"
   },
   "devDependencies": {
