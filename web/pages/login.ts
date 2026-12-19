@@ -6,6 +6,7 @@ interface TurnstileApi {
     opts: {
       sitekey: string;
       action: string;
+      theme: 'light' | 'dark' | 'auto';
       callback: (token: string) => void;
       'expired-callback': () => void;
       'error-callback': () => void;
@@ -47,6 +48,8 @@ Promise.all([siteKey, turnstileLoaded])
       sitekey,
       // サーバ側でも同じ値を照合し、他のページ用のトークンを流用させない
       action: 'login',
+      // 画面が黒基調なので、端末の設定にかかわらず暗い見た目にそろえる
+      theme: 'dark',
       callback: (token) => {
         turnstileToken = token;
         button.disabled = false;

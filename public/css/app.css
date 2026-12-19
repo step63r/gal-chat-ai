@@ -1,13 +1,19 @@
-/* 共通の見た目。CSP で style-src 'self' にしているので、スタイルはすべてこのファイルに置く（インラインは使わない） */
+/* 共通の見た目（黒基調）。CSP で style-src 'self' にしているので、スタイルはすべてこのファイルに置く（インラインは使わない） */
 :root {
-  --fg: #2b2330;
-  --muted: #6d6375;
-  --bg: #fffaf3;
-  --accent: #2f6fd6;
-  --accent-soft: #e6efff;
-  --line: #e7dfd5;
-  --system: #f3efe8;
-  color-scheme: light;
+  --bg: #0b0b0e;
+  --surface: #16161b;
+  --surface-2: #202028;
+  --line: #2c2c36;
+  --fg: #f3eff6;
+  --muted: #a39cab;
+  --accent: #ff6fae;
+  --accent-fg: #1d0a13;
+  --link: #ff9cc8;
+  --danger: #ff4d5e;
+  --header-h: 3.25rem;
+  --content-max: 640px;
+  --composer-h: 5.5rem;
+  color-scheme: dark;
 }
 
 * {
@@ -23,22 +29,23 @@ body {
 }
 
 main {
-  max-width: 40rem;
+  max-width: var(--content-max);
   margin: 0 auto;
-  padding: 1rem;
+  padding: calc(var(--header-h) + 1rem) 1rem 2rem;
 }
 
 a {
-  color: var(--accent);
+  color: var(--link);
 }
 
 button {
   font: inherit;
-  padding: 0.4rem 1rem;
+  padding: 0.45rem 1rem;
   border: 1px solid var(--accent);
   border-radius: 0.5rem;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
+  font-weight: bold;
   cursor: pointer;
 }
 
@@ -48,18 +55,27 @@ button.secondary {
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 input,
 textarea {
   font: inherit;
+  /* 16px 未満だと、iPhone で入力時に画面が拡大される */
+  font-size: 16px;
   width: 100%;
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+input:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .muted {
@@ -76,120 +92,267 @@ textarea {
   white-space: nowrap;
 }
 
-button.small {
-  padding: 0.2rem 0.6rem;
-  font-size: 0.875rem;
-}
-
-/* 会話画面 */
-.topbar {
-  position: sticky;
+/* ヘッダー（全ページ共通） */
+.app-header {
+  position: fixed;
   top: 0;
-  z-index: 1;
-  background: #fff;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  background: rgba(11, 11, 14, 0.92);
   border-bottom: 1px solid var(--line);
 }
 
-.topbar-inner {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 0.5rem 1rem 0;
+.app-title {
+  color: var(--fg);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--fg);
+}
+
+/* 三本線は、1本の線と上下の影で描く（画像ファイルを増やさないため） */
+.hamburger {
+  width: 1.375rem;
+  height: 2px;
+  background: currentColor;
+  box-shadow:
+    0 -7px 0 currentColor,
+    0 7px 0 currentColor;
+}
+
+.close-icon {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.close-icon::before,
+.close-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+.close-icon::after {
+  transform: rotate(-45deg);
+}
+
+/* 右からスライドするメニュー */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.menu-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.menu {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: min(80vw, 20rem);
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  transform: translateX(100%);
+  transition: transform 0.25s ease;
+}
+
+.menu.open {
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu-overlay {
+    transition: none;
+  }
+}
+
+.menu-head {
+  height: var(--header-h);
+  display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 0 0.5rem 0 1rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.balance {
+.menu-heading {
   font-weight: bold;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
-.nav {
+.menu-balance {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-weight: bold;
+  border-bottom: 1px solid var(--line);
+}
+
+.menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.menu-item {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  font-size: 0.9rem;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  color: var(--fg);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
 }
 
-.ai-notice {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 0.25rem 1rem 0.5rem;
+.menu-item::after {
+  content: "›";
+  color: var(--muted);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--surface-2);
+}
+
+.menu-note {
+  margin: 0;
+  padding: 0.75rem 1rem;
   font-size: 0.8rem;
   color: var(--muted);
 }
 
-.character {
-  text-align: center;
-  margin-bottom: 0.5rem;
+/* ログアウトはメニューの一番下に固定する */
+.menu-foot {
+  margin-top: auto;
+  padding: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
 }
 
-/* 狭い画面では、会話の領域を残すよう小さく上に置く */
-.character img {
-  display: inline-block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 28vh;
+.menu-logout {
+  width: 100%;
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
-/* 広い画面では、立ち絵を左の列に固定し、会話を右の列に流す */
-@media (min-width: 960px) {
-  main.chat {
-    max-width: 64rem;
-    display: grid;
-    grid-template-columns: 20rem 1fr;
-    grid-template-rows: auto 1fr;
-    column-gap: 1.5rem;
-  }
-
-  main.chat .character {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    position: sticky;
-    top: 6rem;
-    align-self: start;
-  }
-
-  main.chat .character img {
-    max-height: calc(100vh - 8rem);
-  }
-
-  main.chat .messages,
-  main.chat .composer {
-    grid-column: 2;
-  }
+.menu-logout:hover,
+.menu-logout:focus-visible {
+  background: var(--danger);
+  color: #fff;
 }
 
-.messages {
-  list-style: none;
+/* 会話画面：ページ全体はスクロールさせず、会話の領域だけをスクロールする */
+body.chat-page {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.stage {
+  position: fixed;
+  top: var(--header-h);
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--content-max);
   margin: 0;
   padding: 0;
+  overflow: hidden;
+}
+
+/* 立ち絵は幅いっぱいに出し、入りきらない下の部分は切る（顔のある上の部分を見せる） */
+.stage-image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 会話の領域は画面の下の約1/3。立ち絵に重なるので、下に向かって暗くして文字を読みやすくする */
+.messages {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--composer-h) + env(safe-area-inset-bottom));
+  z-index: 10;
+  width: 100%;
+  max-width: var(--content-max);
+  height: 33vh;
+  height: 33dvh;
+  margin: 0;
+  padding: 1.5rem 0.75rem 0.5rem;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  background: linear-gradient(to bottom, rgba(11, 11, 14, 0) 0, rgba(11, 11, 14, 0.82) 2.5rem, rgba(11, 11, 14, 0.9) 100%);
+}
+
+/* メッセージが少ないときも、新しいものを下に寄せる */
+.messages > :first-child {
+  margin-top: auto;
 }
 
 .msg {
   max-width: 85%;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: 0.9rem;
   /* 返答の改行をそのまま見せる（HTML として解釈させずに改行を表示するため） */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-size: 0.95rem;
 }
 
 .msg-user {
   align-self: flex-end;
-  background: var(--accent-soft);
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-bottom-right-radius: 0.25rem;
 }
 
 .msg-assistant {
   align-self: flex-start;
-  background: #fff;
+  background: var(--surface-2);
   border: 1px solid var(--line);
+  border-bottom-left-radius: 0.25rem;
 }
 
 .msg-assistant.pending {
@@ -199,29 +362,57 @@ button.small {
 .msg-system {
   align-self: center;
   max-width: 100%;
-  background: var(--system);
-  font-size: 0.875rem;
+  border: 1px dashed var(--line);
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
+/* 入力欄は下に固定する。高さは2行分で固定し、利用者が広げられないようにする */
 .composer {
-  position: sticky;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
   bottom: 0;
-  margin-top: 1rem;
-  padding: 0.5rem 0;
-  background: var(--bg);
-}
-
-.composer-actions {
+  z-index: 10;
+  width: 100%;
+  max-width: var(--content-max);
+  height: calc(var(--composer-h) + env(safe-area-inset-bottom));
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  justify-content: flex-end;
-  margin-top: 0.25rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
 
-.composer-actions #counter {
-  margin-right: auto;
+.composer textarea {
+  flex: 1;
+  /* 行の高さ 1.5 × 2行 ＋ 上下の余白と枠 */
+  height: calc(3em + 1rem + 2px);
+  line-height: 1.5;
+  resize: none;
+}
+
+.composer-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-width: 4.5rem;
+}
+
+.counter {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* 設定 */
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 /* 相談窓口 */
@@ -233,7 +424,7 @@ button.small {
 .contact {
   padding: 0.75rem;
   margin-bottom: 0.75rem;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
 }
@@ -252,9 +443,14 @@ button.small {
   font-weight: bold;
 }
 
-/* 設定 */
-.form-actions {
-  display: flex;
+/* 購入のパック */
+#packs {
+  list-style: none;
+  padding: 0;
+  display: grid;
   gap: 0.5rem;
-  margin-top: 0.5rem;
+}
+
+#packs button {
+  width: 100%;
 }

@@ -2,39 +2,53 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" href="/css/app.css">
-  <title>ギャルAIコンパニオン（仮）</title>
+  <title>GAL Chat AI</title>
   <script src="/js/chat.js" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <span id="balance" class="balance" role="status">残高：…</span>
-      <nav class="nav">
-        <a href="/billing/">クレジットを追加</a>
-        <a href="/settings">設定</a>
-        <a href="/support">相談窓口</a>
-        <button id="logout" type="button" class="secondary small">ログアウト</button>
-      </nav>
-    </div>
-    <p class="ai-notice">あなたは AI と話しています。このタブを閉じると、会話は消えます。</p>
+<body class="chat-page">
+  <header class="app-header">
+    <a href="/" class="app-title">GAL Chat AI</a>
+    <button id="menu-button" type="button" class="icon-button" aria-label="メニューを開く" aria-expanded="false" aria-controls="menu">
+      <span class="hamburger" aria-hidden="true"></span>
+    </button>
   </header>
-  <main class="chat">
-    <section id="character" class="character" aria-label="キャラクター">
-      <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする -->
-      <img src="/media/character.png" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
-    </section>
-    <ol id="messages" class="messages" aria-live="polite"></ol>
-    <form id="chat-form" class="composer">
-      <label for="message" class="visually-hidden">メッセージ</label>
-      <textarea id="message" rows="3" maxlength="1000" placeholder="話しかけてみてください（Ctrl + Enter で送信）" required></textarea>
-      <div class="composer-actions">
-        <span id="counter" class="muted">0 / 1000</span>
-        <button id="clear" type="button" class="secondary">会話を消す</button>
-        <button id="send" type="submit">送信</button>
-      </div>
-    </form>
+
+  <div id="menu-overlay" class="menu-overlay"></div>
+  <nav id="menu" class="menu" aria-label="メニュー" inert>
+    <div class="menu-head">
+      <span class="menu-heading">メニュー</span>
+      <button id="menu-close" type="button" class="icon-button" aria-label="メニューを閉じる">
+        <span class="close-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <p id="balance" class="menu-balance" role="status">残高：…</p>
+    <ul class="menu-list">
+      <li><a href="/billing/" class="menu-item">クレジットを追加</a></li>
+      <li><a href="/settings" class="menu-item">設定</a></li>
+      <li><a href="/support" class="menu-item">相談窓口</a></li>
+    </ul>
+    <p class="menu-note">この会話の相手は AI です。会話は、このタブを閉じるかログアウトすると消えます。</p>
+    <div class="menu-foot">
+      <button id="logout" type="button" class="menu-logout">ログアウト</button>
+    </div>
+  </nav>
+
+  <main class="stage">
+    <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする -->
+    <img class="stage-image" src="/media/character.png" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
   </main>
+
+  <ol id="messages" class="messages" aria-live="polite" aria-label="会話"></ol>
+
+  <form id="chat-form" class="composer">
+    <label for="message" class="visually-hidden">メッセージ</label>
+    <textarea id="message" rows="2" maxlength="1000" placeholder="AI に話しかける（Ctrl + Enter で送信）" required></textarea>
+    <div class="composer-side">
+      <button id="send" type="submit">送信</button>
+      <span id="counter" class="counter">0 / 1000</span>
+    </div>
+  </form>
 </body>
 </html>

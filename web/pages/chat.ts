@@ -2,6 +2,7 @@ import { chatLimits } from '../../src/config/llm';
 import { type ChatResult, sendChat } from '../lib/chat-client';
 import { byId, fetchMe, link, postJson } from '../lib/dom';
 import { createHistoryStore } from '../lib/history';
+import { setupMenu } from '../lib/menu';
 
 // 会話画面。返答もユーザの入力も、必ず textContent で描画する（HTML として解釈させない。付録B 14）。
 // 残高やエラーの案内は、キャラのセリフではなくシステムのメッセージとして出す（CLAUDE.md 6章）
@@ -12,11 +13,15 @@ const form = byId<HTMLFormElement>('chat-form');
 const input = byId<HTMLTextAreaElement>('message');
 const counter = byId('counter');
 const sendButton = byId<HTMLButtonElement>('send');
-const clearButton = byId<HTMLButtonElement>('clear');
 const logoutButton = byId<HTMLButtonElement>('logout');
 
 const history = createHistoryStore(sessionStorage);
 let sending = false;
+
+// 会話の領域だけをスクロールする（ページ全体は動かさない）
+const scrollToBottom = () => {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+};
 
 const addMessage = (role: 'user' | 'assistant' | 'system', text: string): HTMLLIElement => {
   const li = document.createElement('li');
@@ -29,7 +34,7 @@ const addMessage = (role: 'user' | 'assistant' | 'system', text: string): HTMLLI
   body.textContent = text;
   li.append(label, body);
   messagesEl.append(li);
-  li.scrollIntoView({ block: 'end' });
+  scrollToBottom();
   return li;
 };
 
@@ -40,9 +45,7 @@ const addSystem = (text: string, extra?: HTMLElement) => {
 
 const renderHistory = () => {
   messagesEl.replaceChildren();
-  const messages = history.load();
-  if (messages.length === 0) addSystem('下の入力欄から話しかけてください。');
-  for (const m of messages) addMessage(m.role, m.content);
+  for (const m of history.load()) addMessage(m.role, m.content);
 };
 
 const refreshBalance = async () => {
@@ -65,7 +68,6 @@ const updateCounter = () => {
 const setSending = (value: boolean) => {
   sending = value;
   sendButton.disabled = value;
-  clearButton.disabled = value;
   input.readOnly = value;
 };
 
@@ -159,6 +161,7 @@ const send = async () => {
         received += text;
         replyBody.textContent = received;
         replyLi.classList.remove('pending');
+        scrollToBottom();
       },
     });
 
@@ -196,12 +199,6 @@ input.addEventListener('keydown', (ev) => {
   }
 });
 
-clearButton.addEventListener('click', () => {
-  if (!confirm('この会話を消しますか？ 消した会話は元に戻せません。')) return;
-  history.clear();
-  renderHistory();
-});
-
 logoutButton.addEventListener('click', async () => {
   logoutButton.disabled = true;
   history.clear();
@@ -212,6 +209,7 @@ logoutButton.addEventListener('click', async () => {
   }
 });
 
+setupMenu();
 renderHistory();
 updateCounter();
 void refreshBalance();
