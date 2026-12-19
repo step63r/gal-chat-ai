@@ -1,22 +1,49 @@
-// ビルド工程を入れるまで（マイルストーン8）、素の JS で書く
-const form = document.getElementById('login-form');
-const status = document.getElementById('status');
-const button = form.querySelector('button');
+import { byId, postJson } from '../lib/dom';
 
-let widgetId = null;
-let turnstileToken = null;
+interface TurnstileApi {
+  render(
+    el: string,
+    opts: {
+      sitekey: string;
+      action: string;
+      callback: (token: string) => void;
+      'expired-callback': () => void;
+      'error-callback': () => void;
+    },
+  ): string;
+  reset(widgetId: string): void;
+}
 
-// Turnstile のスクリプトの読み込みと、サイトキーの取得は、どちらが先に終わってもよいようにする
-const turnstileLoaded = new Promise((resolve) => {
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+    onTurnstileLoad?: () => void;
+  }
+}
+
+const form = byId<HTMLFormElement>('login-form');
+const status = byId('status');
+const emailInput = byId<HTMLInputElement>('email');
+const button = form.querySelector('button') as HTMLButtonElement;
+
+let widgetId: string | null = null;
+let turnstileToken: string | null = null;
+
+// Turnstile のスクリプトは ?onload=onTurnstileLoad で、グローバルの関数を呼ぶ。
+// このファイルは関数の中に閉じ込めてビルドされるので、window に明示的に置く。
+// スクリプトの読み込みと、サイトキーの取得は、どちらが先に終わってもよいようにする
+const turnstileLoaded = new Promise<void>((resolve) => {
   window.onTurnstileLoad = resolve;
 });
 const siteKey = fetch('/api/config')
   .then((res) => (res.ok ? res.json() : Promise.reject(new Error('config'))))
-  .then((cfg) => cfg.turnstileSiteKey);
+  .then((cfg: { turnstileSiteKey: string }) => cfg.turnstileSiteKey);
 
 Promise.all([siteKey, turnstileLoaded])
   .then(([sitekey]) => {
-    widgetId = window.turnstile.render('#turnstile', {
+    const turnstile = window.turnstile;
+    if (!turnstile) throw new Error('turnstile');
+    widgetId = turnstile.render('#turnstile', {
       sitekey,
       // サーバ側でも同じ値を照合し、他のページ用のトークンを流用させない
       action: 'login',
@@ -45,11 +72,7 @@ form.addEventListener('submit', async (ev) => {
   button.disabled = true;
   status.textContent = '送信中…';
   try {
-    const res = await fetch('/api/auth/login-link', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: form.email.value, turnstileToken }),
-    });
+    const res = await postJson('/api/auth/login-link', { email: emailInput.value, turnstileToken });
     // 登録済みかどうかで応答を変えない仕様なので、成功時の文言も一つにする
     status.textContent = res.ok
       ? 'メールを確認してください。届いたリンクは15分間有効です。'
@@ -65,6 +88,6 @@ form.addEventListener('submit', async (ev) => {
   } finally {
     // トークンは1回限りなので、送るたびに新しいものを取り直す（取れたら callback でボタンが戻る）
     turnstileToken = null;
-    if (widgetId !== null) window.turnstile.reset(widgetId);
+    if (widgetId !== null) window.turnstile?.reset(widgetId);
   }
 });

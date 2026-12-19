@@ -28,6 +28,8 @@
   ],
   // 古い認証・不正対策の記録の定期削除（src/maintenance/cleanup.ts）。時刻は UTC（日本時間 03:00）
   "triggers": { "crons": ["0 18 * * *"] },
+  // 画面の TypeScript（web/）を public/js/ にまとめる。wrangler dev / deploy のたびに実行される
+  "build": { "command": "npm run build:web", "watch_dir": "web" },
   "assets": {
     "directory": "./public/",
     "binding": "ASSETS",

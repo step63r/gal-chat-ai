@@ -1,9 +1,11 @@
+import { byId, postJson } from '../lib/dom';
+
 // この画面を開いたことは付与の根拠にならない。サーバが Stripe に決済の状態を問い合わせて判定する
-const status = document.getElementById('status');
+const status = byId('status');
 const sessionId = new URLSearchParams(location.search).get('session_id');
 history.replaceState(null, '', location.pathname);
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const confirmPurchase = async () => {
   if (!sessionId) {
@@ -12,13 +14,9 @@ const confirmPurchase = async () => {
   }
   // カード決済でも、決済の確定が届くまで少しかかることがあるので、数回だけ確かめる
   for (let i = 0; i < 5; i++) {
-    const res = await fetch('/api/billing/confirm', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId }),
-    });
+    const res = await postJson('/api/billing/confirm', { sessionId });
     if (res.ok) {
-      const body = await res.json();
+      const body = (await res.json()) as { status: string; balance?: number };
       if (body.status === 'paid') {
         status.textContent = `購入が反映されました。現在の残高：${body.balance} クレジット`;
         return;

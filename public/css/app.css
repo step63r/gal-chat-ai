@@ -1,0 +1,68 @@
+/* 共通の見た目。CSP で style-src 'self' にしているので、スタイルはすべてこのファイルに置く（インラインは使わない） */
+:root {
+  --fg: #2b2330;
+  --muted: #6d6375;
+  --bg: #fffaf3;
+  --accent: #2f6fd6;
+  --accent-soft: #e6efff;
+  --line: #e7dfd5;
+  --system: #f3efe8;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  line-height: 1.7;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input,
+textarea {
+  font: inherit;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

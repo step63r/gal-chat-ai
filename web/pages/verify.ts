@@ -1,7 +1,9 @@
+import { byId, link, postJson } from '../lib/dom';
+
 // トークンは # 以降に置いてあるので、サーバのアクセスログや Referer には載らない。
 // 自動で POST せずボタンを押させるのは、メールのリンクスキャナがプレビューしただけでトークンを消費するのを防ぐため
-const button = document.getElementById('verify');
-const status = document.getElementById('status');
+const button = byId<HTMLButtonElement>('verify');
+const status = byId('status');
 const token = new URLSearchParams(location.hash.slice(1)).get('token');
 // 画面の共有やブラウザ履歴からトークンが漏れないよう、読んだらすぐ URL から消す
 history.replaceState(null, '', location.pathname);
@@ -14,21 +16,14 @@ if (!token) {
     button.disabled = true;
     status.textContent = '確認中…';
     try {
-      const res = await fetch('/api/auth/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ token }),
-      });
+      const res = await postJson('/api/auth/verify', { token });
       if (res.ok) {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as { created?: boolean; granted?: boolean };
         if (data.created && !data.granted) {
           // 配布されなかった理由（同じ回線からの登録数など）は、悪用の手がかりになるので細かく出さない
           status.textContent =
             'アカウントを作成しました。お使いの環境では、無料クレジットの配布条件を満たさなかったため、今回は配布されていません。';
-          const next = document.createElement('a');
-          next.href = '/';
-          next.textContent = 'トップへ進む';
-          status.after(next);
+          status.after(link('/', 'トップへ進む'));
           return;
         }
         location.replace('/');

@@ -1,37 +1,39 @@
-// ビルド工程を入れるまで（マイルストーン8）、素の JS で書く。文言で購入を急かさない（CLAUDE.md 6章）
-const balanceEl = document.getElementById('balance');
-const packsEl = document.getElementById('packs');
-const status = document.getElementById('status');
+import { byId, fetchMe, link, postJson } from '../lib/dom';
 
-const yen = (n) => `${n.toLocaleString('ja-JP')}円（税込）`;
+// 文言で購入を急かさない（CLAUDE.md 6章）
+const balanceEl = byId('balance');
+const packsEl = byId('packs');
+const status = byId('status');
 
-const loadBalance = async () => {
-  const res = await fetch('/api/me');
-  if (res.status === 401) {
+interface Pack {
+  id: string;
+  name: string;
+  credits: number;
+  amount: number;
+  currency: string;
+}
+
+const yen = (n: number) => `${n.toLocaleString('ja-JP')}円（税込）`;
+
+const loadBalance = async (): Promise<boolean> => {
+  const me = await fetchMe();
+  if (!me) {
     balanceEl.textContent = '購入にはログインが必要です。';
-    const a = document.createElement('a');
-    a.href = '/login';
-    a.textContent = 'ログインする';
-    balanceEl.append(' ', a);
+    balanceEl.append(' ', link('/login', 'ログインする'));
     return false;
   }
-  const me = await res.json();
   balanceEl.textContent = `現在の残高：${me.balance} クレジット`;
   return true;
 };
 
-const buy = async (packId, button) => {
+const buy = async (packId: string, button: HTMLButtonElement) => {
   button.disabled = true;
   status.textContent = '決済画面を準備しています…';
   try {
-    const res = await fetch('/api/billing/checkout', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      // 二度押しや再送で決済画面が二重にできないよう、押すたびの ID を送る
-      body: JSON.stringify({ packId, requestId: crypto.randomUUID() }),
-    });
+    // 二度押しや再送で決済画面が二重にできないよう、押すたびの ID を送る
+    const res = await postJson('/api/billing/checkout', { packId, requestId: crypto.randomUUID() });
     if (res.ok) {
-      const { url } = await res.json();
+      const { url } = (await res.json()) as { url: string };
       location.assign(url);
       return;
     }
@@ -49,7 +51,7 @@ const buy = async (packId, button) => {
 
 const main = async () => {
   const loggedIn = await loadBalance();
-  const { packs } = await (await fetch('/api/billing/packs')).json();
+  const { packs } = (await (await fetch('/api/billing/packs')).json()) as { packs: Pack[] };
   for (const p of packs) {
     const li = document.createElement('li');
     const button = document.createElement('button');

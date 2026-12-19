@@ -7,6 +7,8 @@ import { gatewayFromEnv } from './billing/stripe';
 import { type WebhookEnv, createStripeWebhookRoute } from './billing/webhook-route';
 import { type ChatEnv, type ChatRouteDeps, createChatRoute } from './chat/route';
 import { requestGuard } from './lib/request-guard';
+import { securityHeaders } from './lib/security-headers';
+import { apiSecurityHeaders } from './config/security';
 import { supportCategoryLabels, supportConfig } from './config/support';
 import { providerFromEnv } from './llm';
 
@@ -18,6 +20,8 @@ export type AppDeps = ChatRouteDeps & Partial<BillingRouteDeps> & Partial<AuthRo
 export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   const app = new Hono<{ Bindings: AppEnv; Variables: AuthVariables }>();
 
+  // 401・404・エラーの応答にも付けるよう、ほかのミドルウェアより前（外側）に置く
+  app.use('/api/*', securityHeaders(apiSecurityHeaders));
   // Stripe の Webhook はブラウザからではなく Stripe から届き、署名で認証する（billing/webhook-route.ts）
   app.use('/api/*', requestGuard({ exemptPaths: ['/api/stripe/webhook'] }));
   app.use('/api/*', loadSession);
