@@ -3,12 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/css/app.css">
   <title>ギャルAIコンパニオン（仮）</title>
+  <script src="/js/chat.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>ギャルAIコンパニオン（仮）</h1>
-    <p>準備中です。</p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span id="balance" class="balance" role="status">残高：…</span>
+      <nav class="nav">
+        <a href="/billing/">クレジットを追加</a>
+        <a href="/settings">設定</a>
+        <a href="/support">相談窓口</a>
+        <button id="logout" type="button" class="secondary small">ログアウト</button>
+      </nav>
+    </div>
+    <p class="ai-notice">あなたは AI と話しています。このタブを閉じると、会話は消えます。</p>
+  </header>
+  <main class="chat">
+    <section id="character" class="character" aria-label="キャラクター">
+      <p class="muted">（キャラクターの画像は準備中です）</p>
+    </section>
+    <ol id="messages" class="messages" aria-live="polite"></ol>
+    <form id="chat-form" class="composer">
+      <label for="message" class="visually-hidden">メッセージ</label>
+      <textarea id="message" rows="3" maxlength="1000" placeholder="話しかけてみてください（Ctrl + Enter で送信）" required></textarea>
+      <div class="composer-actions">
+        <span id="counter" class="muted">0 / 1000</span>
+        <button id="clear" type="button" class="secondary">会話を消す</button>
+        <button id="send" type="submit">送信</button>
+      </div>
+    </form>
   </main>
 </body>
 </html>

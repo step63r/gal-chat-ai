@@ -66,3 +66,151 @@ textarea {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+button.small {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+/* 会話画面 */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-inner {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.balance {
+  font-weight: bold;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.ai-notice {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0.25rem 1rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.character {
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+
+.messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.msg {
+  max-width: 85%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  /* 返答の改行をそのまま見せる（HTML として解釈させずに改行を表示するため） */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg-user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+}
+
+.msg-assistant {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.msg-assistant.pending {
+  color: var(--muted);
+}
+
+.msg-system {
+  align-self: center;
+  max-width: 100%;
+  background: var(--system);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.composer {
+  position: sticky;
+  bottom: 0;
+  margin-top: 1rem;
+  padding: 0.5rem 0;
+  background: var(--bg);
+}
+
+.composer-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}
+
+.composer-actions #counter {
+  margin-right: auto;
+}
+
+/* 相談窓口 */
+.contacts {
+  list-style: none;
+  padding: 0;
+}
+
+.contact {
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.contact h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.contact p {
+  margin: 0.25rem 0;
+}
+
+.phone {
+  font-size: 1.125rem;
+  font-weight: bold;
+}
