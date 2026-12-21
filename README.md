@@ -26,6 +26,60 @@
 | メール | ローカルはログ出力、本番は Amazon SES |
 | テスト | Vitest（Cloudflare の Vitest プラグイン） |
 
+## 構成図
+
+本番用の設定で連携するサービスです（本番には未公開）。
+
+```mermaid
+flowchart LR
+    subgraph client["ユーザの端末"]
+        mail["メールソフト"]
+        ui["ブラウザ"]
+    end
+
+    subgraph cf["Cloudflare"]
+        assets["静的アセット<br/>public/"]
+        turnstile["Turnstile"]
+        worker["Workers<br/>API（Hono）"]
+        cron["Cron Triggers"]
+        d1[("D1")]
+    end
+
+    subgraph stripe["Stripe（テストモードのみ）"]
+        stripeapi["API / Webhook"]
+        checkout["Checkout<br/>決済画面"]
+    end
+
+    claude["Claude API<br/>（Anthropic）"]
+    ses["Amazon SES<br/>（AWS）"]
+
+    ui -->|"画面の取得"| assets
+    ui -->|"ボット確認"| turnstile
+    ui -->|"API 呼び出し・SSE"| worker
+    ui -->|"支払い"| checkout
+
+    worker -->|"トークンの検証"| turnstile
+    worker -->|"読み書き"| d1
+    cron -->|"定期削除・失効"| worker
+    worker -->|"会話の生成"| claude
+    worker -->|"ログインリンクの送信"| ses
+    worker -->|"決済の作成・取得"| stripeapi
+    stripeapi -->|"署名つき Webhook"| worker
+
+    ses -->|"メール配信"| mail
+    mail -->|"リンクを開く"| ui
+```
+
+ローカル開発では、次のように置き換わります。
+
+| サービス | ローカルでの動き |
+|---|---|
+| Claude API | 既定はモック（呼び出さない） |
+| Amazon SES | 使わず、ログインリンクをターミナルに出力する |
+| D1 | 手元の PC 上のローカル D1 |
+| Turnstile | テスト用の鍵で呼び出す（インターネット接続が必要） |
+| Stripe | テストモードのキーを設定したときだけ連携する。Webhook は Stripe CLI で転送する |
+
 ## ローカル開発
 
 ### 必要なもの
@@ -153,3 +207,11 @@ $env:REDTEAM_MODE = 'live'; npm run redteam; Remove-Item Env:REDTEAM_MODE
 | [docs/design/m9-launch.md](docs/design/m9-launch.md) | 公開前のチェック（法務・規約の「要確認」一覧） |
 | [docs/design/m9c-credit-expiry.md](docs/design/m9c-credit-expiry.md) | クレジットの有効期限 |
 | [docs/launch-runbook.md](docs/launch-runbook.md) | 公開の手順書（本番の操作は運営者だけが行う） |
+
+## License
+
+MIT License
+
+## Author
+
+[minato](https://minatoproject.com/)
