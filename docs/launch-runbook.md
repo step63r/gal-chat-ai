@@ -16,7 +16,7 @@
 次が済むまでは、**本番のドメインで公開しない**。
 
 - [ ] 勤務先の就業規則・副業規定の確認（m9-launch.md 1.1）
-- [ ] 法務のページ（`public/terms.html`、`public/privacy.html`、`public/legal.html`）の `【記入】` を埋め、`【要確認】` を専門家などに確認して確定する。文面を変えたら、`src/config/legal.ts` の `termsVersion` と、各ページの「版：」を同じ値に上げる（テストで一致を確かめている）
+- [x] 法務のページ（`public/terms.html`、`public/privacy.html`、`public/legal.html`）の `【記入】` を埋め、`【要確認】` を専門家などに確認して確定する。文面を変えたら、`src/config/legal.ts` の `termsVersion` と、各ページの「版：」を同じ値に上げる（テストで一致を確かめている）
 - [ ] 1.2〜1.9 の残りの論点（インボイス・消費税、消費者契約法など）の確認
 
 ---

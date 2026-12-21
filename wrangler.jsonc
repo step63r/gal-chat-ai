@@ -66,7 +66,7 @@
 				"MAILER": "ses",
 				"SES_REGION": "ap-northeast-1",
 				"SES_FROM": "GAL Chat AI <no-reply@gal-chat.jp>",
-				"TURNSTILE_SITE_KEY": "REPLACE-ME"
+				"TURNSTILE_SITE_KEY": "0x4AAAAAAG6gEt37Quk8RzKb"
 			},
 			"d1_databases": [
 				{
