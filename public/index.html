@@ -43,6 +43,12 @@
     </div>
   </nav>
 
+  <!-- 背景（web/lib/backdrop.ts）。飾りなので読み上げない。2枚とも最初に読み込んで、切り替えで待たないようにする -->
+  <div id="backdrop" class="backdrop" aria-hidden="true">
+    <img class="backdrop-image backdrop-day" src="/media/background/room_daytime.webp" alt="" decoding="async">
+    <img class="backdrop-image backdrop-night" src="/media/background/room_night.webp" alt="" decoding="async">
+  </div>
+
   <main class="stage">
     <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする -->
     <img id="stage-first" class="stage-image is-front" src="/media/expressions/neutral.webp" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
@@ -51,6 +57,12 @@
   </main>
 
   <ol id="messages" class="messages" aria-live="polite" aria-label="会話"></ol>
+
+  <button id="messages-toggle" type="button" class="messages-toggle" aria-label="会話を折りたたむ" aria-expanded="true" aria-controls="messages">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="m6 9 6 6 6-6"/>
+    </svg>
+  </button>
 
   <form id="chat-form" class="composer">
     <label for="message" class="visually-hidden">メッセージ</label>

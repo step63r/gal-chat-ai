@@ -1,5 +1,6 @@
 import { DEFAULT_EMOTION, isEmotion } from '../../src/config/expressions';
 import { chatLimits } from '../../src/config/llm';
+import { startBackdrop } from '../lib/backdrop';
 import { type ChatResult, sendChat } from '../lib/chat-client';
 import { byId, fetchMe, link, postJson } from '../lib/dom';
 import { createExpressionView } from '../lib/expression';
@@ -11,6 +12,7 @@ import { setupMenu } from '../lib/menu';
 
 const balanceEl = byId('balance');
 const messagesEl = byId<HTMLOListElement>('messages');
+const messagesToggle = byId<HTMLButtonElement>('messages-toggle');
 const form = byId<HTMLFormElement>('chat-form');
 const input = byId<HTMLTextAreaElement>('message');
 const counter = byId('counter');
@@ -35,6 +37,14 @@ const scrollToBottom = () => {
   messagesEl.scrollTop = messagesEl.scrollHeight;
 };
 
+const setMessagesOpen = (open: boolean) => {
+  messagesEl.hidden = !open;
+  messagesToggle.setAttribute('aria-expanded', String(open));
+  messagesToggle.setAttribute('aria-label', open ? '会話を折りたたむ' : '会話を表示する');
+  // 隠している間はスクロール位置を保てないので、開いたら最新に合わせる
+  if (open) scrollToBottom();
+};
+
 const addMessage = (role: 'user' | 'assistant' | 'system', text: string): HTMLLIElement => {
   const li = document.createElement('li');
   li.className = `msg msg-${role}`;
@@ -51,6 +61,8 @@ const addMessage = (role: 'user' | 'assistant' | 'system', text: string): HTMLLI
 };
 
 const addSystem = (text: string, extra?: HTMLElement) => {
+  // 残高切れやエラーの案内を見落とさないように開く
+  setMessagesOpen(true);
   const li = addMessage('system', text);
   if (extra) li.append(' ', extra);
 };
@@ -158,6 +170,8 @@ const send = async () => {
     return;
   }
   setSending(true);
+  // 折りたたんだままだと返答が読めないので、送るときは開く
+  setMessagesOpen(true);
   // 送信ボタンを押しても入力欄のフォーカスが残るブラウザがあるので、明示的に外してキーボードを閉じる
   if (touchDevice.matches) input.blur();
   const userLi = addMessage('user', message);
@@ -205,6 +219,8 @@ const send = async () => {
   }
 };
 
+messagesToggle.addEventListener('click', () => setMessagesOpen(Boolean(messagesEl.hidden)));
+
 form.addEventListener('submit', (ev) => {
   ev.preventDefault();
   void send();
@@ -229,6 +245,7 @@ logoutButton.addEventListener('click', async () => {
   }
 });
 
+startBackdrop(byId('backdrop'));
 setupMenu();
 renderHistory();
 updateCounter();

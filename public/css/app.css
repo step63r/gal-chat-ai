@@ -296,10 +296,61 @@ body.chat-page {
   overflow: hidden;
 }
 
-.stage {
+/* 背景。立ち絵や会話欄より奥に置き、ヘッダーより下の、会話欄と同じ幅の列に敷く */
+.backdrop {
   position: fixed;
   top: var(--header-h);
   bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--content-max);
+  z-index: -1;
+  overflow: hidden;
+  /* 昼夜を判定するまで出さない（web/lib/backdrop.ts） */
+  visibility: hidden;
+}
+
+.backdrop.is-ready {
+  visibility: visible;
+}
+
+/* ぼかすと縁が透けるので、ぼかしの幅より大きめに広げて外側を切る */
+.backdrop-image {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  object-fit: cover;
+  object-position: center;
+  filter: blur(3px) saturate(0.9);
+}
+
+/* 昼の画像は下に敷いたまま、夜の画像だけを出し入れする（両方を半透明にすると、途中で暗く沈む） */
+.backdrop-night {
+  opacity: 0;
+}
+
+.backdrop.is-night .backdrop-night {
+  opacity: 1;
+}
+
+.backdrop.is-ready .backdrop-night {
+  transition: opacity 1s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop.is-ready .backdrop-night {
+    transition: none;
+  }
+}
+
+.stage {
+  position: fixed;
+  top: var(--header-h);
+  /* 立ち絵の下辺を入力欄の上辺にそろえる */
+  bottom: calc(var(--composer-h) + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
@@ -309,20 +360,16 @@ body.chat-page {
   overflow: hidden;
 }
 
-/* 立ち絵は幅いっぱいに出し、入りきらない下の部分は切る（顔のある上の部分を見せる） */
+/* 立ち絵は切らずに全身を出し、下辺を揃える。画面が低いときは幅ではなく高さに合わせて縮む。
+   表情の切り替え用の2枚は同じ位置に重ねる（web/lib/expression.ts） */
 .stage-image {
-  /* 位置指定がないと z-index が効かず、1枚目が前面の番でも2枚目の下に隠れる */
-  position: relative;
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* 表情の切り替え用の2枚を同じ位置に重ねる（web/lib/expression.ts） */
-.stage-image + .stage-image {
   position: absolute;
   top: 0;
   left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
 }
 
 .stage-image.is-front {
@@ -359,7 +406,8 @@ body.chat-page {
   height: 33vh;
   height: 33dvh;
   margin: 0;
-  padding: 1.5rem 0.75rem 0.5rem;
+  /* 右側は、折りたたみのボタンが吹き出しに重ならないように空ける */
+  padding: 1.5rem 3rem 0.5rem 0.75rem;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -367,6 +415,39 @@ body.chat-page {
   flex-direction: column;
   gap: 0.5rem;
   background: linear-gradient(to bottom, rgba(11, 11, 14, 0) 0, rgba(11, 11, 14, 0.82) 2.5rem, rgba(11, 11, 14, 0.9) 100%);
+}
+
+/* display: flex が hidden 属性より優先されるので、打ち消す */
+.messages[hidden] {
+  display: none;
+}
+
+/* 会話の領域を折りたたむボタン。会話の列の右下に置き、折りたたんでも位置を変えない */
+.messages-toggle {
+  position: fixed;
+  right: calc(max(0px, 50% - var(--content-max) / 2) + 0.5rem);
+  bottom: calc(var(--composer-h) + env(safe-area-inset-bottom) + 0.5rem);
+  z-index: 11;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-color: var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.messages-toggle svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* 表示中は下向き、折りたたみ中は上向き */
+.messages-toggle[aria-expanded="false"] svg {
+  transform: rotate(180deg);
 }
 
 /* メッセージが少ないときも、新しいものを下に寄せる */
