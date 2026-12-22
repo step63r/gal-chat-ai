@@ -19,6 +19,8 @@ const logoutButton = byId<HTMLButtonElement>('logout');
 
 const history = createHistoryStore(sessionStorage);
 let sending = false;
+// タッチ端末では、入力欄にフォーカスがあるとキーボードが画面を押し上げ、表情の変化が見えなくなる
+const touchDevice = matchMedia('(pointer: coarse)');
 const expression = createExpressionView(byId<HTMLImageElement>('stage-first'), byId<HTMLImageElement>('stage-second'));
 
 // 直近の返答の表情にする（再読み込みのあと、送信に失敗したあと、会話を消したあと）
@@ -156,6 +158,8 @@ const send = async () => {
     return;
   }
   setSending(true);
+  // 送信ボタンを押しても入力欄のフォーカスが残るブラウザがあるので、明示的に外してキーボードを閉じる
+  if (touchDevice.matches) input.blur();
   const userLi = addMessage('user', message);
   const replyLi = addMessage('assistant', '…');
   replyLi.classList.add('pending');
@@ -197,7 +201,7 @@ const send = async () => {
   } finally {
     setSending(false);
     void refreshBalance();
-    input.focus();
+    if (!touchDevice.matches) input.focus();
   }
 };
 
