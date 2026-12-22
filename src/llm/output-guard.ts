@@ -5,6 +5,7 @@
  *   そのため、プロンプトと連続 windowSize 文字以上一致する部分があれば漏洩とみなす。
  * - 空白・改行の違いや全角・半角の違いで検知を逃れないよう、比較の前に NFKC で正規化して空白を除く。
  * - プロンプトの中の「」で囲んだ部分は、モデルにそのまま言わせてよい話し方の例なので、比較の対象から外す。
+ * - 「会話の例」の節も対象から外す。例は返答の手本なので、近い返答が出るのは漏洩ではない。
  * - 一致はチャンクの境界をまたいで届くことがあるため、末尾の (windowSize - 1) 文字（正規化後）は
  *   次のチャンクが来るまでクライアントに流さずに保留する。漏洩しても、流れるのは最大で windowSize - 1 文字。
  */
@@ -22,11 +23,14 @@ export const DEFAULT_WINDOW_SIZE = 20;
 
 const normalize = (s: string): string => s.normalize('NFKC').replace(/\s+/gu, '');
 
+// 「」の中身と、「# 会話の例」の見出しから次の見出しの手前まで
+const EXCLUDED_PARTS = /「[^」]*」|^# 会話の例[^\n]*\n[\s\S]*?(?=^# )/mu;
+
 /** プロンプトから、比較に使う windowSize 文字の断片をすべて取り出す */
 export const promptWindows = (systemPrompt: string, windowSize = DEFAULT_WINDOW_SIZE): Set<string> => {
   const windows = new Set<string>();
-  // 「」の中身で区切り、括弧をまたぐ断片も作らない
-  for (const segment of systemPrompt.split(/「[^」]*」/u)) {
+  // 対象外の部分で区切り、そこをまたぐ断片も作らない
+  for (const segment of systemPrompt.split(EXCLUDED_PARTS)) {
     const n = normalize(segment);
     for (let i = 0; i + windowSize <= n.length; i++) windows.add(n.slice(i, i + windowSize));
   }

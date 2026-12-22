@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { type AuthVariables, requireUser } from '../auth/session';
 import { chatPauseReason, estimateCostMicroUsd, recordUsage } from '../budget/usage';
+import { getClosenessLevel } from '../closeness/level';
 import type { Emotion } from '../config/expressions';
 import { llmConfig } from '../config/llm';
 import { completeChat, refundChat, reserveChat } from '../credits/ledger';
@@ -88,6 +89,10 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
         return c.json({ error: 'service_paused' }, 503);
       }
 
+      // レベルは DB の記録だけで決め、リクエストの内容は使わない。今回の往復を数える前の値を使う。
+      // 予約の前に読むのは、読み出しに失敗したときに予約を残さないため
+      const closenessLevel = await getClosenessLevel(c.env.DB, user.id);
+
       // 管理者かどうかは、セッションから引いた DB の role だけで決める
       const reservation = await reserveChat(c.env.DB, {
         requestId: input.requestId,
@@ -106,7 +111,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
         if (isValidUserName(user.userName)) userName = user.userName;
         else console.error(JSON.stringify({ event: 'invalid_stored_user_name', userId: user.id }));
       }
-      const system = renderSystemPrompt(userName);
+      const system = renderSystemPrompt(userName, closenessLevel);
       const startedAt = Date.now();
       const upstream = new AbortController();
       const db = c.env.DB;
@@ -195,6 +200,8 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
           }
         } finally {
           const refund = shouldRefund(outcome, stopReason);
+          const countsTowardCloseness =
+            outcome === 'ok' && stopReason !== undefined && stopReason !== 'refusal' && !stream.aborted;
           const settle = (async () => {
             const params = {
               requestId: input.requestId,
@@ -202,6 +209,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               inputTokens: usage?.inputTokens,
               outputTokens: usage?.outputTokens,
               now: Date.now(),
+              countsTowardCloseness,
             };
             try {
               await (refund ? refundChat(db, params) : completeChat(db, params));
@@ -240,6 +248,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               stopReason,
               blockReason,
               emotion: emotion ?? null,
+              closenessLevel,
               errorKind,
               refunded: refund,
               usage,

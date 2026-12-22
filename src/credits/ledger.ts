@@ -1,4 +1,5 @@
 import { budgetConfig } from '../config/budget';
+import { countChatStatements } from '../closeness/level';
 import { creditConfig } from '../config/credits';
 import { randomToken } from '../lib/crypto';
 import { expireLotsForUser } from './expiry';
@@ -31,19 +32,23 @@ export interface CompleteParams {
   inputTokens?: number;
   outputTokens?: number;
   now: number;
+  /** 返答が正常に完了した往復なら true。親密度の往復数と日数に数える（クレジットの消費とは別の条件） */
+  countsTowardCloseness?: boolean;
 }
 
 /** 予約を確定する（消費）。予約中でなければ何もせず false を返す */
 export const completeChat = async (db: D1Database, p: CompleteParams): Promise<boolean> => {
-  const res = await db
+  const token = randomToken(16);
+  const complete = db
     .prepare(
       `UPDATE chat_requests
           SET status = 'completed', finalize_token = ?, stop_reason = ?, input_tokens = ?, output_tokens = ?, finished_at = ?
         WHERE id = ? AND status = 'reserved'`,
     )
-    .bind(randomToken(16), p.stopReason ?? null, p.inputTokens ?? null, p.outputTokens ?? null, p.now, p.requestId)
-    .run();
-  return res.meta.changes === 1;
+    .bind(token, p.stopReason ?? null, p.inputTokens ?? null, p.outputTokens ?? null, p.now, p.requestId);
+  const counting = p.countsTowardCloseness ? countChatStatements(db, p.requestId, token, p.now) : [];
+  const results = await db.batch([complete, ...counting]);
+  return results[0]?.meta.changes === 1;
 };
 
 /**
