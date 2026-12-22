@@ -311,9 +311,33 @@ body.chat-page {
 
 /* 立ち絵は幅いっぱいに出し、入りきらない下の部分は切る（顔のある上の部分を見せる） */
 .stage-image {
+  /* 位置指定がないと z-index が効かず、1枚目が前面の番でも2枚目の下に隠れる */
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* 表情の切り替え用の2枚を同じ位置に重ねる（web/lib/expression.ts） */
+.stage-image + .stage-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.stage-image.is-front {
+  z-index: 1;
+  transition: opacity 0.3s ease;
+}
+
+.stage-image.is-hidden {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-image.is-front {
+    transition: none;
+  }
 }
 
 /* 会話の領域は画面の下の約1/3。立ち絵に重なるので、下に向かって暗くして文字を読みやすくする */

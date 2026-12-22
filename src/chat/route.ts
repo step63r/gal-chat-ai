@@ -3,8 +3,10 @@ import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { type AuthVariables, requireUser } from '../auth/session';
 import { chatPauseReason, estimateCostMicroUsd, recordUsage } from '../budget/usage';
+import type { Emotion } from '../config/expressions';
 import { llmConfig } from '../config/llm';
 import { completeChat, refundChat, reserveChat } from '../credits/ledger';
+import { createEmotionTagParser, splitTrailingTag } from '../llm/emotion-tag';
 import { type LeakReason, createOutputGuard } from '../llm/output-guard';
 import { LlmError, type LlmEnv, type LlmProvider, type StopReason, type Usage } from '../llm';
 import { buildMessages, canonicalize, parseChatInput } from './input';
@@ -112,6 +114,8 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
       return streamSSE(c, async (stream) => {
         stream.onAbort(() => upstream.abort());
         const guard = createOutputGuard({ systemPrompt: system, canary: systemPromptCanary });
+        const tagParser = createEmotionTagParser();
+        let emotion: Emotion | undefined;
         let outcome: Outcome = 'ok';
         let blockReason: LeakReason | undefined;
         let stopReason: StopReason | undefined;
@@ -128,7 +132,13 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
             signal: upstream.signal,
           })) {
             if (ev.type === 'text') {
-              const { emit, leaked } = guard.push(ev.text);
+              const tag = tagParser.push(ev.text);
+              if (tag.emotion) {
+                emotion = tag.emotion;
+                // 本文より先に送り、返答が出始めるときに表情が変わるようにする
+                await stream.writeSSE({ event: 'emotion', data: JSON.stringify({ emotion }) });
+              }
+              const { emit, leaked } = guard.push(tag.text);
               if (leaked) {
                 outcome = 'blocked';
                 blockReason = leaked;
@@ -147,7 +157,25 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
             }
           }
           if (outcome === 'ok') {
-            const rest = guard.flush();
+            // タグかどうか決まらずに残った分も、出力の検査を通してから流す
+            const last = guard.push(tagParser.flush());
+            if (last.leaked) {
+              outcome = 'blocked';
+              blockReason = last.leaked;
+              await stream.writeSSE({ event: 'error', data: JSON.stringify({ code: 'blocked' }) });
+            } else if (last.emit) {
+              emitted += last.emit;
+              await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: last.emit }) });
+            }
+          }
+          if (outcome === 'ok') {
+            const trailing = splitTrailingTag(guard.flush());
+            // 先頭にタグがなかったときだけ、末尾のタグを表情に使う
+            if (trailing.emotion && !emotion) {
+              emotion = trailing.emotion;
+              await stream.writeSSE({ event: 'emotion', data: JSON.stringify({ emotion }) });
+            }
+            const rest = trailing.text;
             if (rest) {
               emitted += rest;
               await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: rest }) });
@@ -211,6 +239,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               status: outcome,
               stopReason,
               blockReason,
+              emotion: emotion ?? null,
               errorKind,
               refunded: refund,
               usage,

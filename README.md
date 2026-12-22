@@ -7,7 +7,7 @@
 ## 主な機能
 
 - メールのマジックリンクによるログイン（パスワードなし）
-- ギャル口調のキャラクターとのチャット（ストリーミング表示、呼び名の設定）
+- ギャル口調のキャラクターとのチャット（ストリーミング表示、呼び名の設定、返答に合わせた表情の切り替え）
 - クレジット制：1往復で1クレジット。登録時に10クレジットを配布し、Stripe Checkout で追加購入できる
 - 有効期限つきのクレジット（付与から6か月）と、追記専用の台帳
 - 不正利用とコストの対策：Turnstile、レート制限、日次予算のキルスイッチ、会話履歴の署名、プロンプト漏洩の検知
@@ -206,6 +206,7 @@ $env:REDTEAM_MODE = 'live'; npm run redteam; Remove-Item Env:REDTEAM_MODE
 | [docs/design/m8-ui.md](docs/design/m8-ui.md) | 画面 |
 | [docs/design/m9-launch.md](docs/design/m9-launch.md) | 公開前のチェック（法務・規約の「要確認」一覧） |
 | [docs/design/m9c-credit-expiry.md](docs/design/m9c-credit-expiry.md) | クレジットの有効期限 |
+| [docs/design/m10-expressions.md](docs/design/m10-expressions.md) | 返答に合わせた表情の差し替え |
 | [docs/launch-runbook.md](docs/launch-runbook.md) | 公開の手順書（本番の操作は運営者だけが行う） |
 
 ## License

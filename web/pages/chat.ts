@@ -1,6 +1,8 @@
+import { DEFAULT_EMOTION, isEmotion } from '../../src/config/expressions';
 import { chatLimits } from '../../src/config/llm';
 import { type ChatResult, sendChat } from '../lib/chat-client';
 import { byId, fetchMe, link, postJson } from '../lib/dom';
+import { createExpressionView } from '../lib/expression';
 import { createHistoryStore } from '../lib/history';
 import { setupMenu } from '../lib/menu';
 
@@ -17,6 +19,14 @@ const logoutButton = byId<HTMLButtonElement>('logout');
 
 const history = createHistoryStore(sessionStorage);
 let sending = false;
+const expression = createExpressionView(byId<HTMLImageElement>('stage-first'), byId<HTMLImageElement>('stage-second'));
+
+// 直近の返答の表情にする（再読み込みのあと、送信に失敗したあと、会話を消したあと）
+const showLastEmotion = () => {
+  // 保存した値は書き換えられる可能性があるので、一覧にあるものだけを使う
+  const last = history.load().at(-1)?.emotion;
+  void expression.show(isEmotion(last) ? last : DEFAULT_EMOTION);
+};
 
 // 会話の領域だけをスクロールする（ページ全体は動かさない）
 const scrollToBottom = () => {
@@ -46,6 +56,7 @@ const addSystem = (text: string, extra?: HTMLElement) => {
 const renderHistory = () => {
   messagesEl.replaceChildren();
   for (const m of history.load()) addMessage(m.role, m.content);
+  showLastEmotion();
 };
 
 const refreshBalance = async () => {
@@ -98,6 +109,7 @@ const streamErrorMessage = (code: string): string =>
 const handleFailure = (message: string, userLi: HTMLLIElement, replyLi: HTMLLIElement, result: ChatResult) => {
   replyLi.remove();
   userLi.remove();
+  showLastEmotion();
   input.value = message;
   updateCounter();
   switch (result.kind) {
@@ -157,6 +169,7 @@ const send = async () => {
       message,
       history: history.forRequest(),
       requestId: crypto.randomUUID(),
+      onEmotion: (emotion) => void expression.show(emotion),
       onDelta: (text) => {
         received += text;
         replyBody.textContent = received;
@@ -172,11 +185,14 @@ const send = async () => {
     if (result.text.length === 0) {
       replyLi.remove();
       addSystem('この内容には返答できませんでした。クレジットは戻しています。');
+      showLastEmotion();
       return;
     }
     replyBody.textContent = result.text;
+    // タグのない返答では、前の表情を引きずらない
+    void expression.show(result.emotion ?? DEFAULT_EMOTION);
     replyLi.classList.remove('pending');
-    if (result.sig) history.appendTurn(message, result.text, result.sig);
+    if (result.sig) history.appendTurn(message, result.text, result.sig, result.emotion);
     if (result.stopReason === 'refusal') addSystem('返答が途中で止まりました。クレジットは戻しています。');
   } finally {
     setSending(false);

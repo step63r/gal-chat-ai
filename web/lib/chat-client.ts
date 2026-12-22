@@ -1,3 +1,4 @@
+import { type Emotion, isEmotion } from '../../src/config/expressions';
 import type { StoredMessage } from './history';
 import { readSse } from './sse';
 
@@ -5,7 +6,7 @@ import { readSse } from './sse';
 
 export type ChatResult =
   /** 返答を受け取り終えた。text が空なら履歴には残せない（sig もない） */
-  | { kind: 'done'; text: string; sig?: string; stopReason: string }
+  | { kind: 'done'; text: string; sig?: string; stopReason: string; emotion?: Emotion }
   /** 出力の検査で差し止められた。途中まで表示した返答は捨てる */
   | { kind: 'blocked' }
   /** 返答の途中でエラーになった（busy / timeout / unavailable / interrupted） */
@@ -20,6 +21,7 @@ export interface SendChatOptions {
   /** 送信ごとの UUID。クレジット予約の冪等キーになる */
   requestId: string;
   onDelta: (text: string) => void;
+  onEmotion?: (emotion: Emotion) => void;
   signal?: AbortSignal;
   fetchFn?: (input: string, init: RequestInit) => Promise<Response>;
 }
@@ -43,7 +45,9 @@ export const sendChat = async (opts: SendChatOptions): Promise<ChatResult> => {
       body: JSON.stringify({
         requestId: opts.requestId,
         message: opts.message,
-        history: opts.history.map(({ role, content, sig }) => (role === 'assistant' ? { role, content, sig } : { role, content })),
+        history: opts.history.map(({ role, content, sig, emotion }) =>
+          role === 'assistant' ? { role, content, sig, emotion } : { role, content },
+        ),
       }),
       signal: opts.signal,
     });
@@ -57,16 +61,21 @@ export const sendChat = async (opts: SendChatOptions): Promise<ChatResult> => {
   }
 
   let text = '';
+  let emotion: Emotion | undefined;
   try {
     for await (const ev of readSse(res.body)) {
       const data = parseJson(ev.data);
       if (ev.event === 'delta' && typeof data?.text === 'string') {
         text += data.text;
         opts.onDelta(data.text);
+      } else if (ev.event === 'emotion' && isEmotion(data?.emotion)) {
+        emotion = data.emotion;
+        opts.onEmotion?.(emotion);
       } else if (ev.event === 'done') {
         return {
           kind: 'done',
           text,
+          emotion,
           sig: typeof data?.sig === 'string' ? data.sig : undefined,
           stopReason: typeof data?.stopReason === 'string' ? data.stopReason : 'other',
         };

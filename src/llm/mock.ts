@@ -1,3 +1,4 @@
+import { EMOTIONS } from '../config/expressions';
 import type { ChatEvent, ChatRequest, LlmProvider, StopReason } from './types';
 
 export interface MockScript {
@@ -7,9 +8,16 @@ export interface MockScript {
   error?: Error;
 }
 
+const defaultScript = (req: ChatRequest): MockScript => {
+  const input = req.messages.at(-1)?.content ?? '';
+  const emotion = EMOTIONS.find((e) => input.includes(e)) ?? 'happy';
+  return { chunks: [`[${emotion}] `, '（モック応答）', 'ウチはテスト用のモックだよ〜。'] };
+};
+
 /**
  * API を呼ばないプロバイダ。テストと、API キーなしでのローカル開発に使う。
- * script を省略すると、受け取った最後のユーザ入力を使った定型文を返す。
+ * script を省略すると定型文を返す。入力に表情の名前（laugh など）を含めると、その表情のタグを付ける
+ * （API を呼ばずに、画面の表情の切り替えを確かめるため）。
  */
 export const createMockProvider = (
   script?: MockScript | ((req: ChatRequest) => MockScript),
@@ -23,7 +31,7 @@ export const createMockProvider = (
       const s =
         typeof script === 'function'
           ? script(req)
-          : (script ?? { chunks: ['（モック応答）', 'ウチはテスト用のモックだよ〜。'] });
+          : (script ?? defaultScript(req));
       for (const text of s.chunks) {
         if (req.signal?.aborted) return;
         yield { type: 'text', text };

@@ -45,7 +45,9 @@
 
   <main class="stage">
     <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする -->
-    <img class="stage-image" src="/media/character.png" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
+    <img id="stage-first" class="stage-image is-front" src="/media/expressions/neutral.webp" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
+    <!-- 表情を切り替えるときに重ねる層。読み上げは1枚目の alt だけにする -->
+    <img id="stage-second" class="stage-image is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
   </main>
 
   <ol id="messages" class="messages" aria-live="polite" aria-label="会話"></ol>

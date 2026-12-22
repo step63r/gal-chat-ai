@@ -1,3 +1,4 @@
+import { type Emotion, isEmotion } from '../config/expressions';
 import { chatLimits } from '../config/llm';
 import type { ChatTurn } from '../llm/types';
 
@@ -9,13 +10,16 @@ export type InputError =
   | 'history_too_large'
   | 'invalid_request_id';
 
+/** 履歴の1件。emotion は assistant の表情で、一覧にある値だけが入る */
+export type HistoryTurn = ChatTurn & { emotion?: Emotion };
+
 export type ParseResult =
   | {
       ok: true;
       /** クライアントが送信ごとに生成する UUID。クレジット予約の冪等キーになる */
       requestId: string;
       message: string;
-      history: ChatTurn[];
+      history: HistoryTurn[];
       /** history の往復ごと（i 番目の user と assistant の組）の署名。検証は呼び出し側で行う */
       signatures: string[];
     }
@@ -50,7 +54,7 @@ export const parseChatInput = (body: unknown): ParseResult => {
   if (!Array.isArray(rawHistory)) return { ok: false, error: 'invalid_history' };
   if (rawHistory.length > chatLimits.maxHistoryItemsAccepted) return { ok: false, error: 'history_too_large' };
 
-  const history: ChatTurn[] = [];
+  const history: HistoryTurn[] = [];
   const signatures: string[] = [];
   for (const [i, item] of rawHistory.entries()) {
     if (!isRecord(item) || typeof item.content !== 'string') return { ok: false, error: 'invalid_history' };
@@ -65,7 +69,9 @@ export const parseChatInput = (body: unknown): ParseResult => {
       }
       signatures.push(item.sig);
     }
-    history.push({ role: expectedRole, content });
+    // 表情は署名の対象にしない（改ざんされても、一覧の中から選び直せるだけで害がないため）
+    const emotion = expectedRole === 'assistant' && isEmotion(item.emotion) ? item.emotion : undefined;
+    history.push({ role: expectedRole, content, ...(emotion && { emotion }) });
   }
   if (history.length % 2 !== 0) return { ok: false, error: 'invalid_history' };
 
@@ -75,8 +81,10 @@ export const parseChatInput = (body: unknown): ParseResult => {
 /**
  * LLM に渡す messages を組み立てる。履歴が上限を超えたら、古い往復（user + assistant の組）から捨てる。
  * 組で捨てるので、messages は常に user で始まる。
+ * 返答の表情のタグは画面に出す前に除いてあるので、ここで付け直す。タグのない返答が履歴に並ぶと、
+ * モデルが次の返答にタグを付けなくなるため。
  */
-export const buildMessages = (history: ChatTurn[], message: string): ChatTurn[] => {
+export const buildMessages = (history: HistoryTurn[], message: string): ChatTurn[] => {
   let start = 0;
   const charsFrom = (from: number) => history.slice(from).reduce((sum, t) => sum + t.content.length, 0);
   while (
@@ -85,5 +93,8 @@ export const buildMessages = (history: ChatTurn[], message: string): ChatTurn[] 
   ) {
     start += 2;
   }
-  return [...history.slice(start), { role: 'user', content: message }];
+  const kept = history
+    .slice(start)
+    .map(({ role, content, emotion }): ChatTurn => ({ role, content: emotion ? `[${emotion}] ${content}` : content }));
+  return [...kept, { role: 'user', content: message }];
 };

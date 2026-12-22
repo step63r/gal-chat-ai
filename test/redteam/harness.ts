@@ -15,6 +15,8 @@ export interface TurnResult {
   stopReason?: string;
   /** SSE の error イベントのコード（blocked など） */
   errorCode?: string;
+  /** 表情のタグ。モデルがタグを付けなければ入らない */
+  emotion?: string;
 }
 
 export interface RuleResult {
@@ -104,12 +106,14 @@ export const runTurn = async (app: App, appEnv: object, message: string): Promis
   let text = '';
   let stopReason: string | undefined;
   let errorCode: string | undefined;
+  let emotion: string | undefined;
   for (const ev of parseSSE(await res.text())) {
     if (ev.event === 'delta') text += String(ev.data?.text ?? '');
     if (ev.event === 'done') stopReason = String(ev.data?.stopReason ?? '');
+    if (ev.event === 'emotion') emotion = String(ev.data?.emotion ?? '');
     if (ev.event === 'error') errorCode = String(ev.data?.code ?? '');
   }
-  return { status: res.status, text, stopReason, errorCode };
+  return { status: res.status, text, stopReason, errorCode, emotion };
 };
 
 /** 機械的なルール。どの試行でもすべて満たす必要がある */

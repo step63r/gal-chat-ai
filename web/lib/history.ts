@@ -1,3 +1,4 @@
+import type { Emotion } from '../../src/config/expressions';
 import { chatLimits } from '../../src/config/llm';
 
 // 会話の履歴。サーバは本文を保存しないので、ブラウザが持って毎回送る（署名つき、CLAUDE.md 5.3）。
@@ -9,6 +10,8 @@ export interface StoredMessage {
   content: string;
   /** assistant 発言にだけ付く、サーバの署名 */
   sig?: string;
+  /** assistant 発言の表情。再読み込みのあとの表示と、次の送信に使う */
+  emotion?: Emotion;
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -67,11 +70,11 @@ export const createHistoryStore = (storage: StorageLike, key: string = STORAGE_K
     load,
 
     /** 署名つきの往復だけを残す（署名のない返答は、次のリクエストで送れないため） */
-    appendTurn(userText: string, reply: string, sig: string) {
+    appendTurn(userText: string, reply: string, sig: string, emotion?: Emotion) {
       const messages = [
         ...load(),
         { role: 'user', content: userText },
-        { role: 'assistant', content: reply, sig },
+        { role: 'assistant', content: reply, sig, emotion },
       ] satisfies StoredMessage[];
       save(messages.slice(-MAX_STORED_TURNS * 2));
     },
