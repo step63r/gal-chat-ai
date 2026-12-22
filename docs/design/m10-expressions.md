@@ -17,7 +17,7 @@
 | `gentle` | 003 | 寄り添う、励ます |
 | `pout` | 014 | すねる、軽い抗議 |
 
-- 画面で使うのは `public/media/expressions/<タグ>.webp`（品質90、1枚約83KB）。wrangler と一緒に入っている `sharp` で1回だけ変換した（依存は追加していない）
+- 画面で使うのは `public/media/expressions/<タグ>.webp`（背景を透過した PNG から変換。品質90、1枚約87KB）。wrangler と一緒に入っている `sharp` で1回だけ変換した（依存は追加していない）
 - 名前の一覧は `src/config/expressions.ts`。増やすときは、画像とシステムプロンプトの一覧もそろえる（テストで照合している）
 
 ## 2. 仕組み

@@ -334,8 +334,15 @@ body.chat-page {
   opacity: 0;
 }
 
+/* 前の表情は、次の表情が出きってから消す。画像が透過なので、残すと差分や輪郭が透けて見える */
+.stage-image.is-back {
+  opacity: 0;
+  transition: opacity 0s linear 0.3s;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .stage-image.is-front {
+  .stage-image.is-front,
+  .stage-image.is-back {
     transition: none;
   }
 }

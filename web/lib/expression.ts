@@ -1,7 +1,7 @@
 import { DEFAULT_EMOTION, EMOTIONS, type Emotion } from '../../src/config/expressions';
 
 // 立ち絵の表情の切り替え。画像を2枚重ね、次の表情を上の層でフェードインする。
-// 下の層は不透明のまま残すので、切り替えの途中で背景が透けない
+// フェードの間は下の層を表示したままにするので、切り替えの途中でキャラが薄くならない
 
 const src = (emotion: Emotion) => `/media/expressions/${emotion}.webp`;
 
@@ -31,7 +31,7 @@ export const createExpressionView = (first: HTMLImageElement, second: HTMLImageE
       }
       // 待っている間に別の表情に変わっていたら、そちらに任せる
       if (mine !== sequence) return;
-      front.className = 'stage-image';
+      front.className = 'stage-image is-back';
       // 透明な状態を一度反映させてから表示しないと、トランジションが始まらない
       void incoming.offsetWidth;
       incoming.className = 'stage-image is-front';
