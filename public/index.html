@@ -32,7 +32,13 @@
       <li><a href="/settings" class="menu-item">設定</a></li>
       <li><a href="/support" class="menu-item">相談窓口</a></li>
     </ul>
-    <p class="menu-note">この会話の相手は AI です。会話は、このタブを閉じるかログアウトすると消えます。</p>
+    <div class="menu-history">
+      <label class="menu-check"><input id="keep-history" type="checkbox" aria-describedby="keep-hint">この端末に会話を残す</label>
+      <p id="keep-hint" class="muted">共用の端末ではオフにしてください。この端末を使える人は、内容を読める可能性があります。ブラウザの設定などで消えることがあります。</p>
+      <p id="keep-status" class="muted" role="status"></p>
+      <button id="clear-history" type="button" class="secondary">会話を消す</button>
+    </div>
+    <p class="menu-note">この会話の相手は AI です。<span id="history-note">会話は、このタブを閉じるかログアウトすると消えます。</span></p>
     <ul class="menu-legal">
       <li><a href="/terms">利用規約</a></li>
       <li><a href="/privacy">プライバシーポリシー</a></li>

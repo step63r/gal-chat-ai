@@ -121,7 +121,7 @@ npx wrangler secret put STRIPE_WEBHOOK_SECRET --env production   # 6章の Webho
 npx wrangler secret list --env production                        # 名前だけが表示される。8つそろっていることを確かめる
 ```
 
-- `HISTORY_SIGNING_KEY` を変えると、それまでの会話の履歴は検証に通らなくなる。`IP_HASH_KEY` を変えると、IP ごとの回数は数え直しになる。どちらも、漏れたとき以外は変えない。
+- `HISTORY_SIGNING_KEY` を変えると、それまでの会話の履歴は検証に通らなくなる（「この端末に会話を残す」で保存した会話も使えなくなり、画面から消える）。`IP_HASH_KEY` を変えると、IP ごとの回数は数え直しになる。どちらも、漏れたとき以外は変えない。
 
 ---
 

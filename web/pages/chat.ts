@@ -4,7 +4,8 @@ import { startBackdrop } from '../lib/backdrop';
 import { type ChatResult, sendChat } from '../lib/chat-client';
 import { byId, fetchMe, link, postJson } from '../lib/dom';
 import { createExpressionView } from '../lib/expression';
-import { createHistoryStore } from '../lib/history';
+import { type HistoryStore, createHistoryStore } from '../lib/history';
+import { type Retention, type StorageLike, accountKeyFor, createRetention, isSameAccount } from '../lib/history-storage';
 import { setupMenu } from '../lib/menu';
 
 // 会話画面。返答もユーザの入力も、必ず textContent で描画する（HTML として解釈させない。付録B 14）。
@@ -18,8 +19,13 @@ const input = byId<HTMLTextAreaElement>('message');
 const counter = byId('counter');
 const sendButton = byId<HTMLButtonElement>('send');
 const logoutButton = byId<HTMLButtonElement>('logout');
+const keepInput = byId<HTMLInputElement>('keep-history');
+const keepStatus = byId('keep-status');
+const historyNote = byId('history-note');
+const clearButton = byId<HTMLButtonElement>('clear-history');
 
-const history = createHistoryStore(sessionStorage);
+// アカウントが分かるまで、どの履歴を読むか決まらないので null
+let account: { email: string; retention: Retention; history: HistoryStore } | null = null;
 let sending = false;
 // タッチ端末では、入力欄にフォーカスがあるとキーボードが画面を押し上げ、表情の変化が見えなくなる
 const touchDevice = matchMedia('(pointer: coarse)');
@@ -28,7 +34,7 @@ const expression = createExpressionView(byId<HTMLImageElement>('stage-first'), b
 // 直近の返答の表情にする（再読み込みのあと、送信に失敗したあと、会話を消したあと）
 const showLastEmotion = () => {
   // 保存した値は書き換えられる可能性があるので、一覧にあるものだけを使う
-  const last = history.load().at(-1)?.emotion;
+  const last = account?.history.load().at(-1)?.emotion;
   void expression.show(isEmotion(last) ? last : DEFAULT_EMOTION);
 };
 
@@ -69,7 +75,7 @@ const addSystem = (text: string, extra?: HTMLElement) => {
 
 const renderHistory = () => {
   messagesEl.replaceChildren();
-  for (const m of history.load()) addMessage(m.role, m.content);
+  for (const m of account?.history.load() ?? []) addMessage(m.role, m.content);
   showLastEmotion();
 };
 
@@ -93,6 +99,8 @@ const updateCounter = () => {
 const setSending = (value: boolean) => {
   sending = value;
   sendButton.disabled = value;
+  // 受信中に消すと、返答の保存で一部が戻るため
+  clearButton.disabled = value;
   input.readOnly = value;
 };
 
@@ -120,7 +128,7 @@ const streamErrorMessage = (code: string): string =>
         : '返答できませんでした。時間をおいて送り直してください。クレジットは戻しています。';
 
 /** 送れなかったときは、入力した文を入力欄に戻して、送り直せるようにする */
-const handleFailure = (message: string, userLi: HTMLLIElement, replyLi: HTMLLIElement, result: ChatResult) => {
+const handleFailure = async (message: string, userLi: HTMLLIElement, replyLi: HTMLLIElement, result: ChatResult) => {
   replyLi.remove();
   userLi.remove();
   showLastEmotion();
@@ -146,7 +154,12 @@ const handleFailure = (message: string, userLi: HTMLLIElement, replyLi: HTMLLIEl
       }
       if (result.status === 400 && result.error === 'invalid_history_signature') {
         // 別のアカウントでログインし直したときなど。履歴を送れないので、会話を新しく始める
-        history.clear();
+        // 別のタブで別のアカウントになっていた場合は、この画面の持ち主の履歴を消さない
+        if (!account || !(await isSameAccount(fetchMe, account.email))) {
+          location.reload();
+          return;
+        }
+        account.history.clear();
         renderHistory();
         addSystem('前の会話を引き継げなかったため、会話を新しく始めました。');
         return;
@@ -164,7 +177,8 @@ const handleFailure = (message: string, userLi: HTMLLIElement, replyLi: HTMLLIEl
 
 const send = async () => {
   const message = input.value.trim();
-  if (sending || message.length === 0) return;
+  const current = account;
+  if (!current || sending || message.length === 0) return;
   if (message.length > chatLimits.maxInputChars) {
     addSystem(httpErrorMessage(400, 'message_too_long'));
     return;
@@ -185,7 +199,7 @@ const send = async () => {
   try {
     const result = await sendChat({
       message,
-      history: history.forRequest(),
+      history: current.history.forRequest(),
       requestId: crypto.randomUUID(),
       onEmotion: (emotion) => void expression.show(emotion),
       onDelta: (text) => {
@@ -197,7 +211,7 @@ const send = async () => {
     });
 
     if (result.kind !== 'done') {
-      handleFailure(message, userLi, replyLi, result);
+      await handleFailure(message, userLi, replyLi, result);
       return;
     }
     if (result.text.length === 0) {
@@ -210,7 +224,10 @@ const send = async () => {
     // タグのない返答では、前の表情を引きずらない
     void expression.show(result.emotion ?? DEFAULT_EMOTION);
     replyLi.classList.remove('pending');
-    if (result.sig) history.appendTurn(message, result.text, result.sig, result.emotion);
+    // 別のタブでのログアウトやアカウントの切り替えのあとに、書き戻したり混ぜたりしない
+    if (result.sig && (await isSameAccount(fetchMe, current.email))) {
+      current.history.appendTurn(message, result.text, result.sig, result.emotion);
+    }
     if (result.stopReason === 'refusal') addSystem('返答が途中で止まりました。クレジットは戻しています。');
   } finally {
     setSending(false);
@@ -235,9 +252,48 @@ input.addEventListener('keydown', (ev) => {
   }
 });
 
+// 保存が禁止されたブラウザでは、localStorage を参照するだけで例外になる
+const storageOf = (get: () => Storage): StorageLike => {
+  try {
+    return get();
+  } catch {
+    const unavailable = () => {
+      throw new Error('storage unavailable');
+    };
+    return { getItem: () => null, setItem: unavailable, removeItem: () => {} };
+  }
+};
+
+const syncKeepUi = () => {
+  if (!account) return;
+  const keep = account.retention.isKeep();
+  keepInput.checked = keep;
+  historyNote.textContent = keep
+    ? '会話は、この端末に残ります。ログアウトするか「会話を消す」で消えます。'
+    : '会話は、このタブを閉じるかログアウトすると消えます。';
+};
+
+keepInput.addEventListener('change', () => {
+  const ok = account?.retention.setKeep(keepInput.checked) ?? false;
+  keepStatus.textContent = ok ? '' : 'このブラウザでは、設定を変えられませんでした。';
+  syncKeepUi();
+});
+
+// 別のタブで切り替えた内容を、開くたびに反映する
+byId('menu-button').addEventListener('click', syncKeepUi);
+
+clearButton.addEventListener('click', () => {
+  if (!account || !confirm('この会話を消します。元に戻せません。よろしいですか？')) return;
+  account.retention.clearAll();
+  renderHistory();
+});
+
 logoutButton.addEventListener('click', async () => {
+  if (account?.retention.isKeep() && !confirm('ログアウトすると、この端末に残した会話も消えます。ログアウトしますか？')) {
+    return;
+  }
   logoutButton.disabled = true;
-  history.clear();
+  account?.retention.clearAll();
   try {
     await postJson('/api/auth/logout', {});
   } finally {
@@ -245,8 +301,39 @@ logoutButton.addEventListener('click', async () => {
   }
 });
 
+const start = async () => {
+  setSending(true);
+  logoutButton.disabled = true;
+  keepInput.disabled = true;
+  try {
+    const me = await fetchMe();
+    if (!me) {
+      location.replace('/login');
+      return;
+    }
+    balanceEl.textContent = `残高：${me.balance} クレジット`;
+    const session = storageOf(() => sessionStorage);
+    // アカウントで分ける前のキー。持ち主が分からないので引き継がない
+    try {
+      session.removeItem('chat:v1');
+    } catch {
+      // 消せなくても、読まないので害はない
+    }
+    const local = storageOf(() => localStorage);
+    const retention = createRetention({ session, local }, await accountKeyFor(me.email));
+    account = { email: me.email, retention, history: createHistoryStore(retention.storage, retention.historyKey) };
+  } catch {
+    addSystem('読み込みに失敗しました。再読み込みしてください。');
+    return;
+  }
+  syncKeepUi();
+  renderHistory();
+  setSending(false);
+  logoutButton.disabled = false;
+  keepInput.disabled = false;
+};
+
 startBackdrop(byId('backdrop'));
 setupMenu();
-renderHistory();
 updateCounter();
-void refreshBalance();
+void start();
