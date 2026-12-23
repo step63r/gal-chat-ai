@@ -160,7 +160,7 @@ textarea:focus {
   transform: rotate(-45deg);
 }
 
-/* 右からスライドするメニュー */
+/* 右からスライドするメニュー（会話画面は index.html、ほかのページは web/lib/site-menu.ts） */
 .menu-overlay {
   position: fixed;
   inset: 0;
