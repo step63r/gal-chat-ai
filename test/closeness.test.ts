@@ -231,7 +231,7 @@ describe('会話の例と出力の検査', () => {
   const examples = system.split(/\r?\n/).flatMap((l) => /^- 相手「.*→ \[\w+\] (.+)$/.exec(l)?.[1] ?? []);
 
   it('会話の例に沿った返答は差し止めない', () => {
-    expect(examples).toHaveLength(4);
+    expect(examples).toHaveLength(6);
     for (const reply of examples) expect(check(reply)).toBeNull();
   });
 

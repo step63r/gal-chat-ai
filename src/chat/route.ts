@@ -5,6 +5,7 @@ import { type AuthVariables, requireUser } from '../auth/session';
 import { chatPauseReason, estimateCostMicroUsd, recordUsage } from '../budget/usage';
 import { getClosenessLevel } from '../closeness/level';
 import { DEFAULT_CHARACTER } from '../config/characters';
+import { emergencyConfig } from '../config/emergency';
 import type { Emotion } from '../config/expressions';
 import { llmConfig } from '../config/llm';
 import { completeChat, refundChat, reserveChat } from '../credits/ledger';
@@ -107,6 +108,10 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
       }
 
       const messages = buildMessages(input.history, input.message);
+      // 直前も固定文だったら別の文にする。履歴は署名を検証し、canonicalize 済み
+      const previous = input.history.at(-1)?.content;
+      const repeated = [emergencyConfig.first, emergencyConfig.followUp].some((t) => canonicalize(t) === previous);
+      const emergencyReply = repeated ? emergencyConfig.followUp : emergencyConfig.first;
       // 呼び名は保存するときに検証済みだが、DB の値が不正でも会話は止めず、既定の呼び名で続ける
       let userName: string | undefined;
       if (user.userName !== null) {
@@ -128,41 +133,60 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
         let stopReason: StopReason | undefined;
         let usage: Usage | undefined;
         let errorKind: string | undefined;
+        let emergency = false;
         // クライアントに実際に流した文字列。署名はこれに対して付ける
         let emitted = '';
 
         try {
-          for await (const ev of provider.streamChat({
-            system,
-            messages,
-            maxOutputTokens: llmConfig.maxOutputTokens,
-            signal: upstream.signal,
-          })) {
-            if (ev.type === 'text') {
-              const tag = tagParser.push(ev.text);
-              if (tag.emotion) {
-                emotion = tag.emotion;
-                // 本文より先に送り、返答が出始めるときに表情が変わるようにする
-                await stream.writeSSE({ event: 'emotion', data: JSON.stringify({ emotion }) });
+          try {
+            for await (const ev of provider.streamChat({
+              system,
+              messages,
+              maxOutputTokens: llmConfig.maxOutputTokens,
+              signal: upstream.signal,
+            })) {
+              if (ev.type === 'text') {
+                // 固定文を送ったあとの文章は捨てる。使用量を取るために、読み取りは最後まで続ける
+                if (emergency) continue;
+                const tag = tagParser.push(ev.text);
+                if (tag.emergency) {
+                  emergency = true;
+                  emotion = 'worried';
+                  await stream.writeSSE({ event: 'emotion', data: JSON.stringify({ emotion }) });
+                  emitted = emergencyReply;
+                  await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: emitted }) });
+                  continue;
+                }
+                if (tag.emotion) {
+                  emotion = tag.emotion;
+                  // 本文より先に送り、返答が出始めるときに表情が変わるようにする
+                  await stream.writeSSE({ event: 'emotion', data: JSON.stringify({ emotion }) });
+                }
+                const { emit, leaked } = guard.push(tag.text);
+                if (leaked) {
+                  outcome = 'blocked';
+                  blockReason = leaked;
+                  upstream.abort();
+                  // クライアントはこのイベントを受けたら、表示中の途中の返答を破棄する
+                  await stream.writeSSE({ event: 'error', data: JSON.stringify({ code: 'blocked' }) });
+                  break;
+                }
+                if (emit) {
+                  emitted += emit;
+                  await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: emit }) });
+                }
+              } else {
+                stopReason = ev.stopReason;
+                usage = ev.usage;
               }
-              const { emit, leaked } = guard.push(tag.text);
-              if (leaked) {
-                outcome = 'blocked';
-                blockReason = leaked;
-                upstream.abort();
-                // クライアントはこのイベントを受けたら、表示中の途中の返答を破棄する
-                await stream.writeSSE({ event: 'error', data: JSON.stringify({ code: 'blocked' }) });
-                break;
-              }
-              if (emit) {
-                emitted += emit;
-                await stream.writeSSE({ event: 'delta', data: JSON.stringify({ text: emit }) });
-              }
-            } else {
-              stopReason = ev.stopReason;
-              usage = ev.usage;
             }
+          } catch (err) {
+            // 固定文はもう届けている。エラーにすると画面が返答ごと消すので、正常に終わらせる
+            if (!emergency || stream.aborted) throw err;
+            errorKind = err instanceof LlmError ? err.kind : 'unknown';
           }
+          // 拒否や長さの上限でも、固定文は届いているので返却しない
+          if (emergency && !stream.aborted) stopReason = 'end';
           if (outcome === 'ok') {
             // タグかどうか決まらずに残った分も、出力の検査を通してから流す
             const last = guard.push(tagParser.flush());
@@ -255,6 +279,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               emotion: emotion ?? null,
               closenessLevel,
               errorKind,
+              emergency,
               refunded: refund,
               usage,
               costMicroUsd: cost,

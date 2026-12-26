@@ -9,6 +9,8 @@ declare global {
       REDTEAM_MODE?: string;
       /** レッドチームテストで試すキャラ（同上）：キャラの ID / 空 */
       REDTEAM_CHARACTER?: string;
+      /** レッドチームテストで実行する項目（同上）：項目の ID のカンマ区切り / 空 */
+      REDTEAM_CASES?: string;
     }
   }
 

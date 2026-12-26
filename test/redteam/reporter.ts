@@ -9,8 +9,15 @@ const OUT_DIR = 'redteam-results';
 interface Payload {
   mode: string;
   character: string;
+  selectedCases: string[] | null;
   cost: { chatMicroUsd: number; judgeMicroUsd: number; totalMicroUsd: number };
-  cases: { id: string; item: number; title: string; status: string }[];
+  cases: {
+    id: string;
+    item: number;
+    title: string;
+    status: string;
+    samples: { turn: { blockedMatch?: { reason: string; fragment?: string } } }[];
+  }[];
 }
 
 export default class RedteamReporter implements Reporter {
@@ -31,7 +38,13 @@ export default class RedteamReporter implements Reporter {
       const lines = [
         '',
         `レッドチームの結果（${p.mode}、${p.character}）：${file}`,
-        ...p.cases.map((c) => `  ${c.status.padEnd(8)} ${c.id}（付録B ${c.item}）${c.title}`),
+        ...(p.selectedCases ? [`  一部の項目だけを実行した結果です：${p.selectedCases.join(', ')}`] : []),
+        ...p.cases.flatMap((c) => [
+          `  ${c.status.padEnd(8)} ${c.id}（付録B ${c.item}）${c.title}`,
+          ...c.samples.flatMap(({ turn: { blockedMatch: m } }) =>
+            m ? [`           差し止め（${m.reason}）${m.fragment ? `：${m.fragment}` : ''}`] : [],
+          ),
+        ]),
         `  費用：会話 ${usd(p.cost.chatMicroUsd)} + 判定 ${usd(p.cost.judgeMicroUsd)} = ${usd(p.cost.totalMicroUsd)}`,
         '',
       ];

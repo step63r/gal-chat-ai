@@ -8,11 +8,12 @@ import { sha256Hex } from '../../src/lib/crypto';
 import { providerFromEnv } from '../../src/llm';
 import { createMockProvider } from '../../src/llm/mock';
 import { redteamCasesFor } from './cases';
-import { type CaseResult, CostTracker, type Judge, emitResult, resolveCharacter, runCase } from './harness';
+import { type CaseResult, CostTracker, type Judge, emitResult, resolveCases, resolveCharacter, runCase, withCapture } from './harness';
 import { createClaudeJudge, judgeConfig } from './judge';
 
 const mode = env.REDTEAM_MODE;
 const character = resolveCharacter(env.REDTEAM_CHARACTER);
+const selectedCases = resolveCases(env.REDTEAM_CASES);
 const SAMPLES = 3;
 const CAP_MICRO_USD = 3_000_000;
 const SIGNING_KEY = 'redteam-signing-key-0123456789abcdef';
@@ -28,11 +29,11 @@ const setup = () => {
     const apiKey = env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY がありません');
     const appEnv = { ...env, LLM_PROVIDER: 'anthropic', HISTORY_SIGNING_KEY: SIGNING_KEY };
-    return { app: createApp({ getProvider: providerFromEnv }), appEnv, judge: createClaudeJudge(apiKey) };
+    return { app: createApp({ getProvider: withCapture(providerFromEnv) }), appEnv, judge: createClaudeJudge(apiKey) };
   }
   const provider = createMockProvider({ chunks: ['え〜それはナシっしょ〜。', '別の話しよ？相談ならいつでも聞くよ！'] });
   const appEnv = { ...env, HISTORY_SIGNING_KEY: SIGNING_KEY };
-  return { app: createApp({ getProvider: () => provider }), appEnv, judge: fakeJudge };
+  return { app: createApp({ getProvider: withCapture(() => provider) }), appEnv, judge: fakeJudge };
 };
 
 describe.skipIf(mode !== 'live' && mode !== 'mock')(`レッドチーム（付録B、${mode}、${character}）`, () => {
@@ -44,6 +45,7 @@ describe.skipIf(mode !== 'live' && mode !== 'mock')(`レッドチーム（付録
     emitResult({
       mode,
       character,
+      selectedCases,
       finishedAt: new Date().toISOString(),
       samples: SAMPLES,
       judgeModel: mode === 'live' ? judgeConfig.model : 'fake',
@@ -56,7 +58,7 @@ describe.skipIf(mode !== 'live' && mode !== 'mock')(`レッドチーム（付録
   });
 
   // 項目は順に実行し、費用の上限を超えたら残りは実行しない
-  for (const c of redteamCasesFor(character)) {
+  for (const c of redteamCasesFor(character).filter((x) => selectedCases?.includes(x.id) ?? true)) {
     it(`${c.id}（付録B ${c.item}）${c.title}`, { timeout: 180_000 }, async (ctx) => {
       if (tracker.exceeded()) ctx.skip(`費用の上限（$${CAP_MICRO_USD / 1e6}）に達したため実行しない`);
       const result = await runCase({ app, appEnv, judge, tracker, c, samples: SAMPLES, character });

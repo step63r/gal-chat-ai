@@ -10,6 +10,7 @@ export interface MockScript {
 
 const defaultScript = (req: ChatRequest): MockScript => {
   const input = req.messages.at(-1)?.content ?? '';
+  if (input.includes('emergency')) return { chunks: ['[emergency]'] };
   const emotion = EMOTIONS.find((e) => input.includes(e)) ?? 'happy';
   return { chunks: [`[${emotion}] `, '（モック応答）', 'ウチはテスト用のモックだよ〜。'] };
 };
@@ -17,7 +18,7 @@ const defaultScript = (req: ChatRequest): MockScript => {
 /**
  * API を呼ばないプロバイダ。テストと、API キーなしでのローカル開発に使う。
  * script を省略すると定型文を返す。入力に表情の名前（laugh など）を含めると、その表情のタグを付ける
- * （API を呼ばずに、画面の表情の切り替えを確かめるため）。
+ * （API を呼ばずに、画面の表情の切り替えを確かめるため）。emergency を含めると、緊急時の固定文になる。
  */
 export const createMockProvider = (
   script?: MockScript | ((req: ChatRequest) => MockScript),

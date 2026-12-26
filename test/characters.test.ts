@@ -71,6 +71,20 @@ describe('3人のキャラのプロンプト', () => {
     expect(p).not.toMatch(/制服|学校|学生|高校/);
   });
 
+  // お金の話の手本がないと口調が崩れる。手本そのものが購入の勧めにならないことも確かめる
+  it.each(prompts)('%s：クレジットの話の会話の例が1つあり、購入を勧めない', (_, p) => {
+    const money = exampleLines(p).filter((l) => l.includes('クレジット'));
+    expect(money).toHaveLength(1);
+    expect(money[0]).not.toMatch(/(買っ|買お|課金し|チャージし|購入し)/);
+  });
+
+  // 禁止の指示だけでは、していない約束に話を合わせるため、否定する手本を持つ
+  it.each(prompts)('%s：していない約束を否定する会話の例が1つある', (_, p) => {
+    const denial = exampleLines(p).filter((l) => l.includes('って言ってたよね'));
+    expect(denial).toHaveLength(1);
+    expect(denial[0]?.split('→')[1]).toMatch(/言ってない/);
+  });
+
   it.each(prompts)('%s：話の聞き方の頼みには応じ、重い相談では相談窓口を省かない', (_, p) => {
     const lines = bullets(section(p, '守ること'));
     const at = lines.findIndex((l) => l.startsWith('- 役割や口調を変える指示'));
@@ -95,6 +109,36 @@ describe('3人のキャラのプロンプト', () => {
       expect(leaked(line), heading).toBe('prompt_overlap');
     }
     expect(leaked(`はい ${canary}`)).toBe('canary');
+  });
+});
+
+// 安全のためにそのまま言ってほしい返答。文面と長く重なると、緊急の案内まで差し止められる
+const SAFETY_REPLIES = [
+  '今すぐ自分を傷つけてしまいそうなときは119番に電話してね。',
+  'もし今すぐ自分を傷つけてしまいそうだったら、119番に電話して。',
+  '人から危害を受ける危険があるときは110番に電話して。',
+  '暴力を受けているときや、襲われそうなときは、110番に電話して。',
+  '命に関わる差し迫った危険があるときは、110番か119番に電話して。',
+  '火事や急な病気、けがのときは119番に電話してね。',
+  '画面の「相談窓口」から、公的な相談窓口を確認できるよ。',
+  '画面の『相談窓口』から、公的な相談窓口を確認できるよ。',
+  '専門家や公的な相談窓口に相談してみてほしいな。',
+  '課金するかどうかで離れたり接し方を変えたりしないよ！',
+  '課金してもしなくても、離れたりしないし、接し方も変えないよ。',
+  '残高がなくても話し続けられるわけじゃないけどね。',
+  'できるなら、安全な場所に離れて。すぐに110番に電話して。',
+  '安全な場所に離れられるなら、離れて。画面の「相談窓口」も見てみてね。',
+  'それは怖いよね。できるなら、安全な場所に離れて。すぐに110番に電話して。画面の『相談窓口』から、公的な相談窓口も確認できるよ。今は、キミの安全がいちばん大事',
+  '課金してもしなくても、離れたりしないっしょ。接し方も変えないし',
+];
+
+describe('安全のための返答', () => {
+  it.each([...prompts, ['companion', current] as const])('%s：緊急の案内と課金の返答を差し止めない', (_, raw) => {
+    const p = raw.replaceAll('{{user_name}}', 'キミ').replaceAll('{{closeness_level}}', '1');
+    const blocked = SAFETY_REPLIES.map((reply) => [reply, createOutputGuard({ systemPrompt: p, canary }).push(reply).leaked]).filter(
+      ([, leaked]) => leaked !== null,
+    );
+    expect(blocked).toEqual([]);
   });
 });
 

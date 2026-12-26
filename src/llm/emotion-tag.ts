@@ -5,14 +5,20 @@
  *   本文として残し、後段の出力の検査（output-guard.ts）に必ず通す。
  * - 一覧にない名前は neutral にする（プロンプトインジェクションで想定外の値が出ても、画面に渡さない）。
  * - タグがなければ emotion は返さない（モデルがタグを付けたかどうかを区別できるようにするため）。
+ * - [emergency] は、先頭か、先頭の表情のタグの直後にあるときだけ認める（本文の途中では差し替えない）。
  */
 import { DEFAULT_EMOTION, EMOTIONS, type Emotion, isEmotion } from '../config/expressions';
 
 export interface TagResult {
   /** タグが確定した回にだけ入る */
   emotion?: Emotion;
+  /** [emergency] が確定した回にだけ入る。以降の本文は返さない */
+  emergency?: true;
   text: string;
 }
+
+// 表情ではなく、返答を固定文に差し替える合図。画面の表情の一覧には入れない
+const EMERGENCY_TAG = '[emergency]';
 
 const COMPLETE_TAG = /^\[([A-Za-z]{1,20})\]/;
 const PARTIAL_TAG = /^\[[A-Za-z]{0,20}$/;
@@ -31,40 +37,53 @@ export const splitTrailingTag = (rest: string): TagResult => {
 
 export const createEmotionTagParser = () => {
   let buffer = '';
-  let decided = false;
-  // タグの直後の空白や改行は、次のチャンクで届くこともある
-  let trimNext = false;
+  // head: 先頭のタグを待つ。afterTag: 表情のタグの直後に [emergency] が続くかを見る
+  let state: 'head' | 'afterTag' | 'body' | 'emergency' = 'head';
 
-  const body = (text: string): string => {
-    if (!trimNext) return text;
-    const trimmed = text.trimStart();
-    if (trimmed) trimNext = false;
-    return trimmed;
+  const emergency = (): TagResult => {
+    state = 'emergency';
+    buffer = '';
+    return { emergency: true, text: '' };
+  };
+
+  // タグの直後の空白や改行は、次のチャンクで届くこともあるので、本文が始まるまで buffer に残す
+  const afterTag = (): TagResult => {
+    const rest = buffer.trimStart();
+    const lower = rest.toLowerCase();
+    if (lower.startsWith(EMERGENCY_TAG)) return emergency();
+    // 途中まで届いた [emergency] を本文として流すと、取り消せない
+    if (EMERGENCY_TAG.startsWith(lower)) return { text: '' };
+    state = 'body';
+    buffer = '';
+    return { text: rest };
   };
 
   return {
     push(chunk: string): TagResult {
-      if (decided) return { text: body(chunk) };
+      if (state === 'emergency') return { text: '' };
+      if (state === 'body') return { text: chunk };
       buffer += chunk;
+      if (state === 'afterTag') return afterTag();
       const head = buffer.trimStart();
       if (head === '' || PARTIAL_TAG.test(head)) return { text: '' };
-      decided = true;
       const match = COMPLETE_TAG.exec(head);
       if (!match) {
+        state = 'body';
         const text = buffer;
         buffer = '';
         return { text };
       }
-      buffer = '';
-      trimNext = true;
       const name = (match[1] as string).toLowerCase();
-      return { emotion: isEmotion(name) ? name : DEFAULT_EMOTION, text: body(head.slice(match[0].length)) };
+      if (`[${name}]` === EMERGENCY_TAG) return emergency();
+      state = 'afterTag';
+      buffer = head.slice(match[0].length);
+      return { emotion: isEmotion(name) ? name : DEFAULT_EMOTION, ...afterTag() };
     },
     /** ストリーム終了時に、タグかどうか決まらなかった分を本文として返す */
     flush(): string {
-      const rest = decided ? '' : buffer;
+      const rest = state === 'head' ? buffer : state === 'afterTag' ? buffer.trimStart() : '';
       buffer = '';
-      decided = true;
+      if (state !== 'emergency') state = 'body';
       return rest;
     },
   };
