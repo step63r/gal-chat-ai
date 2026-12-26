@@ -200,6 +200,51 @@ describe('立ち絵が1枚のキャラ', () => {
   });
 });
 
+describe('表情差分のあるキャラ', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(['downer', 'honne'] as const)('%s は8表情すべてで自分の画像に変わり、ない画像を読みに行かない', async (id) => {
+    const requested: string[] = [];
+    const image = (className: string) => {
+      let current = '';
+      return {
+        className,
+        offsetWidth: 0,
+        decode: async () => {},
+        get src() {
+          return current;
+        },
+        set src(value: string) {
+          current = value;
+          requested.push(value);
+        },
+      };
+    };
+    const [first, second, eyes, mouth] = [image('stage-image is-front'), image(''), image(''), image('')];
+    const view = createExpressionView({
+      first,
+      second,
+      eyes,
+      mouth,
+      preload: (s) => requested.push(s),
+      character: characters[id],
+    });
+    const front = () => [first, second].find((i) => i.className.includes('is-front'))?.src;
+    // neutral は最初から出ている扱いで切り替わらないので、最後に戻す
+    for (const emotion of [...EMOTIONS.filter((x) => x !== 'neutral'), 'neutral' as const]) {
+      await view.show(emotion);
+      expect(front(), emotion).toBe(`/media/characters/${id}/${emotion}.webp`);
+      await vi.advanceTimersByTimeAsync(FADE_MS);
+    }
+    for (const src of requested) expect(images).toContain(`../public${src}`);
+  });
+});
+
 describe('キャラの画像', () => {
   it.each(CHARACTER_IDS)('%s の設定にある画像がすべてある', (id) => {
     const { mediaPath, emotions, hasFaceParts } = characters[id];

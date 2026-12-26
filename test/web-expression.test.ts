@@ -4,7 +4,7 @@ import { FACE_PARTS, createFaceMotion, faceMotionTiming } from '../web/lib/face-
 
 const t = faceMotionTiming;
 // 使うのは名前だけ
-const images = Object.keys(import.meta.glob('../public/media/expressions/*.webp', { query: '?raw', import: 'default', eager: true }));
+const images = Object.keys(import.meta.glob('../public/media/characters/anego/*.webp', { query: '?raw', import: 'default', eager: true }));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -124,7 +124,7 @@ describe('目パチと口パクのタイミング', () => {
 describe('部分画像', () => {
   it.each(Object.entries(FACE_PARTS))('%s の目と口の画像がある', (emotion, parts) => {
     for (const part of [parts.eyes, parts.mouth]) {
-      expect(images).toContain(`../public/media/expressions/${emotion}.${part}.webp`);
+      expect(images).toContain(`../public/media/characters/anego/${emotion}.${part}.webp`);
     }
   });
 });
@@ -143,7 +143,7 @@ describe('表情の切り替え', () => {
       return img satisfies StageImage;
     };
     const first = image('stage-image is-front');
-    first.src = '/media/expressions/neutral.webp';
+    first.src = '/media/characters/anego/neutral.webp';
     const second = image('stage-image is-hidden');
     const eyes = image('stage-image stage-part is-hidden');
     const mouth = image('stage-image stage-part is-hidden');
@@ -160,9 +160,9 @@ describe('表情の切り替え', () => {
     const { view, shown } = await setup(new Set(['laugh']));
     await view.show('happy');
     await view.show('laugh');
-    expect(shown()).toBe('/media/expressions/happy.webp');
+    expect(shown()).toBe('/media/characters/anego/happy.webp');
     await view.show('neutral');
-    expect(shown()).toBe('/media/expressions/neutral.webp');
+    expect(shown()).toBe('/media/characters/anego/neutral.webp');
   });
 
   it('読み込みに失敗した表情は、次に読み直す', async () => {
@@ -171,22 +171,22 @@ describe('表情の切り替え', () => {
     await view.show('laugh');
     failing.clear();
     await view.show('laugh');
-    expect(shown()).toBe('/media/expressions/laugh.webp');
+    expect(shown()).toBe('/media/characters/anego/laugh.webp');
   });
 
   it('フェードの間は目と口を隠し、終わったら新しい表情の画像で再開する', async () => {
     const { view, eyes, mouth, visible } = await setup();
     view.speak(50);
     expect(visible(mouth)).toBe(true);
-    expect(mouth.src).toBe('/media/expressions/neutral.mouth-open.webp');
+    expect(mouth.src).toBe('/media/characters/anego/neutral.mouth-open.webp');
     await view.show('happy');
     expect(visible(mouth)).toBe(false);
     await vi.advanceTimersByTimeAsync(FADE_MS - 1);
     expect(visible(mouth)).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(visible(mouth)).toBe(true);
-    expect(mouth.src).toBe('/media/expressions/happy.mouth-closed.webp');
-    expect(eyes.src).toBe('/media/expressions/happy.eyes-closed.webp');
+    expect(mouth.src).toBe('/media/characters/anego/happy.mouth-closed.webp');
+    expect(eyes.src).toBe('/media/characters/anego/happy.eyes-closed.webp');
   });
 
   it('部分画像を読み込めないときは、動かさずに表情だけを出す', async () => {
@@ -194,7 +194,7 @@ describe('表情の切り替え', () => {
     await view.show('happy');
     await vi.advanceTimersByTimeAsync(FADE_MS);
     view.speak(50);
-    expect(shown()).toBe('/media/expressions/happy.webp');
+    expect(shown()).toBe('/media/characters/anego/happy.webp');
     expect(visible(mouth)).toBe(false);
   });
 

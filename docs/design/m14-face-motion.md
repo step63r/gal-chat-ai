@@ -8,7 +8,7 @@ Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。
 
 - **目と口だけの部分画像を、立ち絵に重ねる。** 全体を差し替えると、画像ごとに違う前髪やチョーカーがまばたきのたびにちらつくため。目と口を別々に重ねられるので、組み合わせの分だけ画像が増えることもない
 - 部分画像は立ち絵と同じ 832×1216 の透過 WebP。立ち絵と同じ CSS で重なるので、位置の計算が要らない
-- 名前は `public/media/expressions/<表情>.<部分>.webp`。一覧は `web/lib/face-motion.ts` の `FACE_PARTS`。画像を読み込めないときは、その表情では動かさない
+- 名前は `public/media/characters/anego/<表情>.<部分>.webp`。一覧は `web/lib/face-motion.ts` の `FACE_PARTS`。画像を読み込めないときは、その表情では動かさない
 
 | 表情 | 目 | 口 |
 |---|---|---|
@@ -30,7 +30,7 @@ Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。
 
 元の表情画像から、目と口の周りを切り抜いて作った（16枚、合計約77KB）。境目はぼかし、肌の色の差は周りの肌の中央値の差で補正した。
 
-- 閉じた目：左は `assets/images/007`、右は `006`（どちらもウインク）。8表情で共通の絵
+- 閉じた目：左は `assets/images/characters/anego/007`、右は `006`（どちらもウインク）。8表情で共通の絵
   - `worried` は、涙の部分だけを切り抜かずに残し、元の絵の涙が見えるようにした
   - `embarrassed` は、頬の赤みを拾わないように、鼻筋の側の肌で色を合わせた
 - 口は、表情に合うものを選んだ（悲しい顔に笑った口を重ねないため）
@@ -40,8 +40,8 @@ Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。
 | `neutral` | `happy` |
 | `happy` `laugh` `surprised` | `neutral` |
 | `embarrassed` `gentle` | `surprised` |
-| `worried` | `assets/images/019`（不安そうな表情） |
-| `pout` | `assets/images/015`（不機嫌な表情） |
+| `worried` | `assets/images/characters/anego/019`（不安そうな表情） |
+| `pout` | `assets/images/characters/anego/015`（不機嫌な表情） |
 
 本番の素材に替えるときは、各表情の完成画像を元に目と口だけを描き直し、同じ名前・同じ大きさの透過 WebP で上書きする。
 

@@ -27,7 +27,7 @@ export const characters: Record<CharacterId, Character> = {
   anego: {
     name: 'Natsuna',
     description: '明るくて面倒見のいい姉御肌で、悩みも雑談も一緒に考えてくれるギャル。',
-    mediaPath: '/media/expressions',
+    mediaPath: '/media/characters/anego',
     emotions: EMOTIONS,
     hasFaceParts: true,
   },
@@ -35,14 +35,14 @@ export const characters: Record<CharacterId, Character> = {
     name: 'Mio',
     description: 'テンションは低めだけど面倒見がよく、急かさず静かに話を聞いてくれるギャル。',
     mediaPath: '/media/characters/downer',
-    emotions: ['neutral'],
+    emotions: EMOTIONS,
     hasFaceParts: false,
   },
   honne: {
     name: 'Kaori',
     description: '思ったことをはっきり言う毒舌だけど、本音で背中を押してくれるギャル。',
     mediaPath: '/media/characters/honne',
-    emotions: ['neutral'],
+    emotions: EMOTIONS,
     hasFaceParts: false,
   },
 };
