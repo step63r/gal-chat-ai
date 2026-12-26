@@ -1,3 +1,4 @@
+import { type CharacterId, isCharacterId } from '../config/characters';
 import { type Emotion, isEmotion } from '../config/expressions';
 import { chatLimits } from '../config/llm';
 import type { ChatTurn } from '../llm/types';
@@ -8,7 +9,8 @@ export type InputError =
   | 'message_too_long'
   | 'invalid_history'
   | 'history_too_large'
-  | 'invalid_request_id';
+  | 'invalid_request_id'
+  | 'invalid_character';
 
 /** 履歴の1件。emotion は assistant の表情で、一覧にある値だけが入る */
 export type HistoryTurn = ChatTurn & { emotion?: Emotion };
@@ -19,6 +21,8 @@ export type ParseResult =
       /** クライアントが送信ごとに生成する UUID。クレジット予約の冪等キーになる */
       requestId: string;
       message: string;
+      /** 話す相手。省略されたら持たない */
+      character?: CharacterId;
       history: HistoryTurn[];
       /** history の往復ごと（i 番目の user と assistant の組）の署名。検証は呼び出し側で行う */
       signatures: string[];
@@ -45,6 +49,8 @@ export const parseChatInput = (body: unknown): ParseResult => {
   if (!isRecord(body) || typeof body.message !== 'string') return { ok: false, error: 'invalid_body' };
   if (typeof body.requestId !== 'string' || !UUID.test(body.requestId)) return { ok: false, error: 'invalid_request_id' };
   const requestId = body.requestId.toLowerCase();
+  const { character } = body;
+  if (character !== undefined && !isCharacterId(character)) return { ok: false, error: 'invalid_character' };
 
   const message = canonicalize(body.message);
   if (message.length === 0) return { ok: false, error: 'empty_message' };
@@ -75,7 +81,7 @@ export const parseChatInput = (body: unknown): ParseResult => {
   }
   if (history.length % 2 !== 0) return { ok: false, error: 'invalid_history' };
 
-  return { ok: true, requestId, message, history, signatures };
+  return { ok: true, requestId, message, ...(character && { character }), history, signatures };
 };
 
 /**

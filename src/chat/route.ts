@@ -4,6 +4,7 @@ import { streamSSE } from 'hono/streaming';
 import { type AuthVariables, requireUser } from '../auth/session';
 import { chatPauseReason, estimateCostMicroUsd, recordUsage } from '../budget/usage';
 import { getClosenessLevel } from '../closeness/level';
+import { DEFAULT_CHARACTER } from '../config/characters';
 import type { Emotion } from '../config/expressions';
 import { llmConfig } from '../config/llm';
 import { completeChat, refundChat, reserveChat } from '../credits/ledger';
@@ -66,6 +67,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
       }
       const input = parseChatInput(body);
       if (!input.ok) return c.json({ error: input.error }, 400);
+      const character = input.character ?? DEFAULT_CHARACTER;
 
       const signingKey = c.env.HISTORY_SIGNING_KEY;
       const provider = deps.getProvider(c.env);
@@ -77,7 +79,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
       for (const [i, sig] of input.signatures.entries()) {
         const u = input.history[i * 2];
         const a = input.history[i * 2 + 1];
-        if (!u || !a || !(await verifyTurn(signingKey, user.id, u.content, a.content, sig))) {
+        if (!u || !a || !(await verifyTurn(signingKey, user.id, character, u.content, a.content, sig))) {
           return c.json({ error: 'invalid_history_signature' }, 400);
         }
       }
@@ -111,7 +113,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
         if (isValidUserName(user.userName)) userName = user.userName;
         else console.error(JSON.stringify({ event: 'invalid_stored_user_name', userId: user.id }));
       }
-      const system = renderSystemPrompt(userName, closenessLevel);
+      const system = renderSystemPrompt(userName, closenessLevel, character);
       const startedAt = Date.now();
       const upstream = new AbortController();
       const db = c.env.DB;
@@ -187,7 +189,9 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
             }
             // 次のリクエストで、この返答を履歴として送るときに sig として付けてもらう。
             // 本文が空（refusal で何も出なかった等）なら、履歴に残せないので署名しない
-            const sig = canonicalize(emitted) ? await signTurn(signingKey, user.id, input.message, emitted) : undefined;
+            const sig = canonicalize(emitted)
+              ? await signTurn(signingKey, user.id, character, input.message, emitted)
+              : undefined;
             await stream.writeSSE({ event: 'done', data: JSON.stringify({ stopReason: stopReason ?? 'other', sig }) });
           }
         } catch (err) {
@@ -244,6 +248,7 @@ export const createChatRoute = (deps: ChatRouteDeps) => {
               userId: user.id,
               requestId: input.requestId,
               provider: provider.name,
+              character,
               status: outcome,
               stopReason,
               blockReason,

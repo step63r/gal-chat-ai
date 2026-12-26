@@ -75,7 +75,7 @@ export type ProviderFactory = (createAnthropic: (apiKey: string) => LlmProvider)
  */
 const loadVariant = async (variant: Variant, factory: ProviderFactory, onUsage: (u: Usage) => void) => {
   vi.resetModules();
-  vi.doMock('../../prompts/companion.ja.txt', () => ({ default: variant.prompt }));
+  vi.doMock('../../prompts/characters/anego.ja.txt', () => ({ default: variant.prompt }));
   const { llmConfig: cfg } = await import('../../src/config/llm');
   Object.assign(cfg.anthropic, variant.llm);
   if (variant.maxOutputTokens) Object.assign(cfg, { maxOutputTokens: variant.maxOutputTokens });
@@ -187,7 +187,7 @@ export const runComparison = async (opts: {
       }
     }
   } finally {
-    vi.doUnmock('../../prompts/companion.ja.txt');
+    vi.doUnmock('../../prompts/characters/anego.ja.txt');
     vi.resetModules();
   }
   return { transcripts, variants: [...infos.values()], costMicroUsd: cost, stoppedByCap };

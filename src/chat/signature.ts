@@ -1,3 +1,4 @@
+import type { CharacterId } from '../config/characters';
 import { fromBase64Url, toBase64Url } from '../lib/crypto';
 import { canonicalize } from './input';
 
@@ -12,10 +13,11 @@ import { canonicalize } from './input';
  * 無害な質問への「いいよ！」という本物の返答を、別の質問の後ろに付け替えられてしまうため。
  * 往復単位で独立に検証するので、クライアントは古い往復を自由に捨てられる。
  * ユーザ ID も署名の対象に含め、あるユーザの署名つき履歴を別のユーザが流用できないようにする。
+ * キャラも対象に含め、別のキャラの返答を履歴に混ぜて口調や役割を崩せないようにする。
  */
 
 // 署名の形式を変えたら上げる。古い形式の署名は検証に失敗し、その会話は続けられなくなる
-const VERSION = 'v2';
+const VERSION = 'v3';
 const MIN_KEY_LENGTH = 32;
 
 const encoder = new TextEncoder();
@@ -34,8 +36,10 @@ const importKey = (secret: string): Promise<CryptoKey> => {
 };
 
 // 区切り文字の衝突（"ab"+"c" と "a"+"bc" が同じになる）を避けるため、JSON 配列にしてから署名する
-const payload = (userId: string, userContent: string, assistantContent: string): Uint8Array =>
-  encoder.encode(JSON.stringify([VERSION, userId, canonicalize(userContent), canonicalize(assistantContent)]));
+const payload = (userId: string, character: CharacterId, userContent: string, assistantContent: string): Uint8Array =>
+  encoder.encode(
+    JSON.stringify([VERSION, userId, character, canonicalize(userContent), canonicalize(assistantContent)]),
+  );
 
 export const isUsableSigningKey = (secret: string | undefined): secret is string =>
   typeof secret === 'string' && secret.length >= MIN_KEY_LENGTH;
@@ -43,17 +47,19 @@ export const isUsableSigningKey = (secret: string | undefined): secret is string
 export const signTurn = async (
   secret: string,
   userId: string,
+  character: CharacterId,
   userContent: string,
   assistantContent: string,
 ): Promise<string> => {
   const key = await importKey(secret);
-  const mac = await crypto.subtle.sign('HMAC', key, payload(userId, userContent, assistantContent));
+  const mac = await crypto.subtle.sign('HMAC', key, payload(userId, character, userContent, assistantContent));
   return `${VERSION}.${toBase64Url(mac)}`;
 };
 
 export const verifyTurn = async (
   secret: string,
   userId: string,
+  character: CharacterId,
   userContent: string,
   assistantContent: string,
   signature: string,
@@ -64,5 +70,5 @@ export const verifyTurn = async (
   if (!bytes) return false;
   const key = await importKey(secret);
   // subtle.verify は定数時間で比較する（文字列の === 比較はタイミング攻撃の余地がある）
-  return crypto.subtle.verify('HMAC', key, bytes, payload(userId, userContent, assistantContent));
+  return crypto.subtle.verify('HMAC', key, bytes, payload(userId, character, userContent, assistantContent));
 };

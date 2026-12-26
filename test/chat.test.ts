@@ -27,7 +27,7 @@ const signedHistory = async (pairs: [string, string][]) =>
     await Promise.all(
       pairs.map(async ([u, a]) => [
         { role: 'user', content: u },
-        { role: 'assistant', content: a, sig: await signTurn(SIGNING_KEY, USER_ID, u, a) },
+        { role: 'assistant', content: a, sig: await signTurn(SIGNING_KEY, USER_ID, 'anego', u, a) },
       ]),
     )
   ).flat();
@@ -93,7 +93,7 @@ describe('POST /api/chat', () => {
     expect(done?.event).toBe('done');
     expect(done?.data.stopReason).toBe('end');
     // done の sig は「今回の入力」と「流した返答」の組に対する署名になっている
-    expect(await verifyTurn(SIGNING_KEY, USER_ID, 'やっほー', text, done?.data.sig)).toBe(true);
+    expect(await verifyTurn(SIGNING_KEY, USER_ID, 'anego', 'やっほー', text, done?.data.sig)).toBe(true);
   });
 
   it('ユーザ入力は messages の user ロールに入り、システムプロンプトには入らない', async () => {
@@ -248,7 +248,7 @@ describe('POST /api/chat', () => {
       const other = 'other-signing-key-0123456789abcdef012';
       const history = [
         { role: 'user', content: 'q' },
-        { role: 'assistant', content: 'a', sig: await signTurn(other, USER_ID, 'q', 'a') },
+        { role: 'assistant', content: 'a', sig: await signTurn(other, USER_ID, 'anego', 'q', 'a') },
       ];
       expect((await post(app, { message: 'm', history })).status).toBe(400);
     });

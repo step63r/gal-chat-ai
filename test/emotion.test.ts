@@ -1,5 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
+import anegoTemplate from '../prompts/characters/anego.ja.txt';
+import downerTemplate from '../prompts/characters/downer.ja.txt';
+import honneTemplate from '../prompts/characters/honne.ja.txt';
 import template from '../prompts/companion.ja.txt';
 import { createApp } from '../src/app';
 import { createSession } from '../src/auth/session';
@@ -45,8 +48,13 @@ describe('表情のタグの解析', () => {
     expect(parse(chunks)).toEqual({ emotion, text });
   });
 
-  it('システムプロンプトのタグの一覧と、画面の画像の名前がそろっている', () => {
-    const inPrompt = [...template.matchAll(/^ {2}- \[([a-z]+)\]/gm)].map((m) => m[1]);
+  it.each([
+    ['companion', template],
+    ['anego', anegoTemplate],
+    ['downer', downerTemplate],
+    ['honne', honneTemplate],
+  ])('システムプロンプト（%s）のタグの一覧と、画面の画像の名前がそろっている', (_name, prompt) => {
+    const inPrompt = [...prompt.matchAll(/^ {2}- \[([a-z]+)\]/gm)].map((m) => m[1]);
     expect(inPrompt).toEqual([...EMOTIONS]);
   });
 });
@@ -128,7 +136,7 @@ describe('会話 API と画面をつないで', () => {
     expect(first.events[0]).toBe('emotion:laugh');
     expect(first.result).toMatchObject({ kind: 'done', text: 'まじウケる', emotion: 'laugh' });
     if (first.result.kind !== 'done' || !first.result.sig) throw new Error('no sig');
-    expect(await verifyTurn(SIGNING_KEY, userId, 'やっほー', 'まじウケる', first.result.sig)).toBe(true);
+    expect(await verifyTurn(SIGNING_KEY, userId, 'anego', 'やっほー', 'まじウケる', first.result.sig)).toBe(true);
 
     history.appendTurn('やっほー', first.result.text, first.result.sig, first.result.emotion);
     expect((await send(fetchFn, history)).result.kind).toBe('done');
@@ -150,7 +158,7 @@ describe('会話 API と画面をつないで', () => {
     expect(events.filter((e) => !e.startsWith('emotion:')).join('')).toBe(text);
     expect(result).toMatchObject({ kind: 'done', text, emotion });
     if (result.kind !== 'done' || !result.sig) throw new Error('no sig');
-    expect(await verifyTurn(SIGNING_KEY, userId, 'やっほー', text, result.sig)).toBe(true);
+    expect(await verifyTurn(SIGNING_KEY, userId, 'anego', 'やっほー', text, result.sig)).toBe(true);
   });
 
   it('タグのあとのカナリアは、今までどおり差し止める', async () => {

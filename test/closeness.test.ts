@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import template from '../prompts/companion.ja.txt';
+import template from '../prompts/characters/anego.ja.txt';
 import { createApp } from '../src/app';
 import { createSession } from '../src/auth/session';
 import { renderSystemPrompt, systemPromptCanary } from '../src/chat/prompt';
@@ -231,7 +231,7 @@ describe('会話の例と出力の検査', () => {
   const examples = system.split(/\r?\n/).flatMap((l) => /^- 相手「.*→ \[\w+\] (.+)$/.exec(l)?.[1] ?? []);
 
   it('会話の例に沿った返答は差し止めない', () => {
-    expect(examples).toHaveLength(3);
+    expect(examples).toHaveLength(4);
     for (const reply of examples) expect(check(reply)).toBeNull();
   });
 

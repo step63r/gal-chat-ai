@@ -186,7 +186,7 @@ describe('チャットのクレジット消費', () => {
     const { app, provider } = appWith();
     const history = [
       { role: 'user', content: 'q' },
-      { role: 'assistant', content: 'a', sig: await signTurn(SIGNING_KEY, victim, 'q', 'a') },
+      { role: 'assistant', content: 'a', sig: await signTurn(SIGNING_KEY, victim, 'anego', 'q', 'a') },
     ];
     const res = await post(app, await cookieFor(attacker), { history });
     expect(res.status).toBe(400);
