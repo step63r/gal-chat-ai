@@ -116,6 +116,18 @@ textarea:focus {
   text-decoration: none;
 }
 
+/* 会話画面の、今の相手の名前。狭い画面では、タイトルとメニューのボタンを残して名前を省略する */
+.app-character {
+  min-width: 0;
+  margin: 0 0.75rem;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .icon-button {
   width: 2.5rem;
   height: 2.5rem;
@@ -595,6 +607,71 @@ body.chat-page {
   font-size: 0.625rem;
   white-space: nowrap;
   color: var(--muted);
+}
+
+/* 話す相手を選ぶ画面。狭い画面では縦に並べ、広い画面では3列にする */
+.character-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.character-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+  padding: 0.75rem;
+  color: var(--fg);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.character-card:hover,
+.character-card:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.character-card img {
+  width: 6rem;
+  height: auto;
+  aspect-ratio: 832 / 1216;
+  object-fit: contain;
+}
+
+.character-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.character-name {
+  font-weight: bold;
+}
+
+.character-last {
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+@media (min-width: 36rem) {
+  .character-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .character-card {
+    flex-direction: column;
+    gap: 0.5rem;
+    text-align: center;
+  }
+
+  .character-card img {
+    width: 100%;
+  }
 }
 
 /* 設定 */

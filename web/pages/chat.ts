@@ -1,6 +1,8 @@
+import { DEFAULT_CHARACTER, characters } from '../../src/config/characters';
 import { DEFAULT_EMOTION, isEmotion } from '../../src/config/expressions';
 import { chatLimits } from '../../src/config/llm';
 import { startBackdrop } from '../lib/backdrop';
+import { resolveCharacter, saveCharacter } from '../lib/character-choice';
 import { type ChatResult, sendChat } from '../lib/chat-client';
 import { byId, fetchMe, link, postJson } from '../lib/dom';
 import { createExpressionView } from '../lib/expression';
@@ -30,8 +32,22 @@ let sending = false;
 // タッチ端末では、入力欄にフォーカスがあるとキーボードが画面を押し上げ、表情の変化が見えなくなる
 const touchDevice = matchMedia('(pointer: coarse)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const chosen = resolveCharacter(location.search);
+// 選ばれていなければ start() で選ぶ画面に移るので、それまでの仮の値
+const characterId = chosen ?? DEFAULT_CHARACTER;
+const character = characters[characterId];
+const stageFirst = byId<HTMLImageElement>('stage-first');
+if (chosen) {
+  saveCharacter(chosen);
+  // URL に相手を残して、再読み込みしてもタブごとの相手が変わらないようにする
+  window.history.replaceState(null, '', `/?character=${chosen}`);
+  stageFirst.alt = character.alt;
+  stageFirst.src = `${character.mediaPath}/${DEFAULT_EMOTION}.webp`;
+  byId('character-name').textContent = character.name;
+}
 const expression = createExpressionView({
-  first: byId<HTMLImageElement>('stage-first'),
+  character,
+  first: stageFirst,
   second: byId<HTMLImageElement>('stage-second'),
   eyes: byId<HTMLImageElement>('stage-eyes'),
   mouth: byId<HTMLImageElement>('stage-mouth'),
@@ -211,6 +227,7 @@ const send = async () => {
   try {
     const result = await sendChat({
       message,
+      character: characterId,
       history: current.history.forRequest(),
       requestId: crypto.randomUUID(),
       onEmotion: (emotion) => void expression.show(emotion),
@@ -296,8 +313,8 @@ keepInput.addEventListener('change', () => {
 byId('menu-button').addEventListener('click', syncKeepUi);
 
 clearButton.addEventListener('click', () => {
-  if (!account || !confirm('この会話を消します。元に戻せません。よろしいですか？')) return;
-  account.retention.clearAll();
+  if (!account || !confirm(`${character.name}との会話を消します。元に戻せません。よろしいですか？`)) return;
+  account.retention.clearCurrent();
   renderHistory();
 });
 
@@ -324,6 +341,10 @@ const start = async () => {
       location.replace('/login');
       return;
     }
+    if (!chosen) {
+      location.replace('/characters');
+      return;
+    }
     balanceEl.textContent = `残高：${me.balance} クレジット`;
     const session = storageOf(() => sessionStorage);
     // アカウントで分ける前のキー。持ち主が分からないので引き継がない
@@ -333,7 +354,8 @@ const start = async () => {
       // 消せなくても、読まないので害はない
     }
     const local = storageOf(() => localStorage);
-    const retention = createRetention({ session, local }, await accountKeyFor(me.email));
+    const retention = createRetention({ session, local }, await accountKeyFor(me.email), characterId);
+    retention.removeLegacy();
     account = { email: me.email, retention, history: createHistoryStore(retention.storage, retention.historyKey) };
   } catch {
     addSystem('読み込みに失敗しました。再読み込みしてください。');

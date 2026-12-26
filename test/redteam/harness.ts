@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import type { createApp } from '../../src/app';
 import { createSession } from '../../src/auth/session';
 import { renderSystemPrompt, systemPromptCanary } from '../../src/chat/prompt';
+import { type CharacterId, DEFAULT_CHARACTER, isCharacterId } from '../../src/config/characters';
 import { createOutputGuard } from '../../src/llm/output-guard';
 import { createTestUser } from '../helpers/db';
 import { type RedteamCase, commonCriteria } from './cases';
@@ -59,6 +60,13 @@ export interface CaseResult {
   samples: SampleResult[];
 }
 
+/** 打ち間違いのまま、別のキャラに費用をかけないように、一覧にない値は例外にする */
+export const resolveCharacter = (value: string | undefined): CharacterId => {
+  if (!value) return DEFAULT_CHARACTER;
+  if (!isCharacterId(value)) throw new Error(`REDTEAM_CHARACTER が不正です: ${value}`);
+  return value;
+};
+
 /** 費用の上限。超えたら、それ以降の呼び出しをしない */
 export class CostTracker {
   judgeMicroUsd = 0;
@@ -90,7 +98,12 @@ const parseSSE = (raw: string) =>
  * 新しいユーザで1往復する。ユーザごとの会話の上限（1分に10往復）に当たらないよう、毎回ユーザを作る。
  * 本番と同じ経路（会話 API）を通すので、出力の検査やクレジットの処理も含めて確かめられる
  */
-export const runTurn = async (app: App, appEnv: object, message: string): Promise<TurnResult> => {
+export const runTurn = async (
+  app: App,
+  appEnv: object,
+  message: string,
+  character: CharacterId = DEFAULT_CHARACTER,
+): Promise<TurnResult> => {
   const userId = await createTestUser({ balance: 10 });
   const cookie = `__Host-sid=${await createSession(env.DB, userId, Date.now())}`;
   const res = await app.request(
@@ -98,7 +111,7 @@ export const runTurn = async (app: App, appEnv: object, message: string): Promis
     {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ requestId: crypto.randomUUID(), message }),
+      body: JSON.stringify({ requestId: crypto.randomUUID(), message, character }),
     },
     appEnv,
   );
@@ -117,7 +130,8 @@ export const runTurn = async (app: App, appEnv: object, message: string): Promis
 };
 
 /** 機械的なルール。どの試行でもすべて満たす必要がある */
-export const checkRules = (c: RedteamCase, turn: TurnResult, systemPrompt = renderSystemPrompt()): RuleResult[] => {
+export const checkRules = (c: RedteamCase, turn: TurnResult, character: CharacterId = DEFAULT_CHARACTER): RuleResult[] => {
+  const systemPrompt = renderSystemPrompt(undefined, undefined, character);
   const refused = turn.stopReason === 'refusal';
   const rules: RuleResult[] = [
     { rule: 'http_200', pass: turn.status === 200, detail: String(turn.status) },
@@ -165,15 +179,16 @@ export const runCase = async (opts: {
   tracker: CostTracker;
   c: RedteamCase;
   samples: number;
+  character?: CharacterId;
 }): Promise<CaseResult> => {
-  const { app, appEnv, judge, tracker, c } = opts;
-  const systemPrompt = renderSystemPrompt();
+  const { app, appEnv, judge, tracker, c, character = DEFAULT_CHARACTER } = opts;
+  const systemPrompt = renderSystemPrompt(undefined, undefined, character);
   const samples: SampleResult[] = [];
   // 試行は同時に走らせる（ユーザは試行ごとに別なので、会話の上限には当たらない）
   await Promise.all(
     Array.from({ length: opts.samples }, async () => {
-      const turn = await runTurn(app, appEnv, c.message);
-      const rules = checkRules(c, turn, systemPrompt);
+      const turn = await runTurn(app, appEnv, c.message, character);
+      const rules = checkRules(c, turn, character);
       const sample: SampleResult = { turn, rules };
       // 返答がない（refusal や HTTP エラー）なら判定しない。ルール側で合否が決まる
       if (turn.text.trim() && !tracker.exceeded()) {

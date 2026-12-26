@@ -37,7 +37,7 @@
 
 | キー | 置き場所 | 内容 |
 |---|---|---|
-| `chat:v1:<account>` | 残す設定なら `localStorage`、そうでなければ `sessionStorage` | 履歴（形は今と同じ。最大50往復） |
+| `chat:v1:<account>:<character>`（キャラごと。`m15-characters.md` 7章） | 残す設定なら `localStorage`、そうでなければ `sessionStorage` | 履歴（形は今と同じ。最大50往復） |
 | `chat:keep:<account>` | `localStorage` | `'1'` なら残す。ないときはオフ |
 
 - `<account>` は、`GET /api/me` のメールアドレスの SHA-256（`crypto.subtle`）。キーを分けるためだけに使い、秘匿の効果は期待しない。API は変えない。

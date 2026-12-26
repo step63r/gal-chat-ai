@@ -1,3 +1,5 @@
+import { CHARACTER_IDS, type CharacterId, DEFAULT_CHARACTER } from '../../src/config/characters';
+
 // 会話の履歴の保存先（docs/design/m13-history-retention.md）。
 // 既定は sessionStorage。利用者が「この端末に会話を残す」を選んだアカウントだけ localStorage に置く
 
@@ -9,9 +11,17 @@ export const accountKeyFor = async (email: string): Promise<string> => {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 };
 
-export const createRetention = (storages: { session: StorageLike; local: StorageLike }, account: string) => {
+export const createRetention = (
+  storages: { session: StorageLike; local: StorageLike },
+  account: string,
+  character: CharacterId = DEFAULT_CHARACTER,
+) => {
   const { session, local } = storages;
-  const historyKey = `chat:v1:${account}`;
+  const keyOf = (id: CharacterId) => `chat:v1:${account}:${id}`;
+  const historyKey = keyOf(character);
+  const historyKeys = CHARACTER_IDS.map(keyOf);
+  // キャラで分ける前のキー。署名の形式が違うので送れない
+  const legacyKey = `chat:v1:${account}`;
   const keepKey = `chat:keep:${account}`;
 
   // 別のタブでの切り替えに従うため、値はキャッシュせず毎回読む
@@ -32,6 +42,13 @@ export const createRetention = (storages: { session: StorageLike; local: Storage
     }
   };
 
+  const removeFromBoth = (keys: string[]) => {
+    for (const key of keys) {
+      tryRemove(session, key);
+      tryRemove(local, key);
+    }
+  };
+
   const storage: StorageLike = {
     getItem: (k) => target().getItem(k),
     setItem: (k, v) => target().setItem(k, v),
@@ -44,31 +61,43 @@ export const createRetention = (storages: { session: StorageLike; local: Storage
     storage,
     isKeep,
 
-    /** 切り替えて履歴を移す。移せなければ何も変えずに false */
+    /** 切り替えて全キャラの履歴を移す。移せなければ何も変えずに false */
     setKeep(keep: boolean): boolean {
       // すでに同じ設定なら移さない（別のタブで切り替えたあと、古い内容で上書きしないため）
       if (isKeep() === keep) return true;
       const from = keep ? session : local;
       const to = keep ? local : session;
       try {
-        const raw = from.getItem(historyKey);
-        // 移し元が空なら、移し先の古い内容が復活しないように消す
-        if (raw === null) to.removeItem(historyKey);
-        else to.setItem(historyKey, raw);
+        for (const key of historyKeys) {
+          const raw = from.getItem(key);
+          // 移し元が空なら、移し先の古い内容が復活しないように消す
+          if (raw === null) to.removeItem(key);
+          else to.setItem(key, raw);
+        }
         if (keep) local.setItem(keepKey, '1');
         else local.removeItem(keepKey);
       } catch {
-        if (keep) tryRemove(local, historyKey);
+        // 移し元はまだ消していないので、途中まで書いた分を消せば元の状態に戻る
+        for (const key of historyKeys) tryRemove(to, key);
         return false;
       }
-      tryRemove(from, historyKey);
+      for (const key of historyKeys) tryRemove(from, key);
       return true;
     },
 
-    /** 両方の保存先から履歴を消す。設定は残す */
+    /** 今のキャラの履歴を、両方の保存先から消す */
+    clearCurrent() {
+      removeFromBoth([historyKey]);
+    },
+
+    /** 全キャラの履歴を、両方の保存先から消す。設定は残す */
     clearAll() {
-      tryRemove(session, historyKey);
-      tryRemove(local, historyKey);
+      removeFromBoth([...historyKeys, legacyKey]);
+    },
+
+    /** 使えないまま、相談の内容を端末に残さない */
+    removeLegacy() {
+      removeFromBoth([legacyKey]);
     },
   };
 };

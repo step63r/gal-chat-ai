@@ -31,11 +31,12 @@ describe('相談窓口の設定', () => {
   it('同じ窓口を重複して載せていない', () => {
     expect(new Set(contacts.map((c) => c.name)).size).toBe(contacts.length);
   });
-  it('命に関わる緊急の 119 を、分類の先頭に載せる（総務省消防庁の案内で確認）', () => {
+  it('命に関わる緊急の 119 と 110 を、分類の先頭に載せる（総務省消防庁と警察庁の案内で確認）', () => {
     expect(Object.keys(supportCategoryLabels)[0]).toBe('emergency');
     const emergency = contacts.filter((c) => c.category === 'emergency');
     expect(emergency).toEqual([
       expect.objectContaining({ phone: '119', source: 'https://www.fdma.go.jp/publication/materials/post11.html' }),
+      expect.objectContaining({ phone: '110', source: 'https://www.npa.go.jp/goiken_index.html' }),
     ]);
   });
 });

@@ -36,6 +36,7 @@ const send = (fetchFn: Parameters<typeof sendChat>[0]['fetchFn'], message: strin
   const deltas: string[] = [];
   return sendChat({
     message,
+    character: 'anego',
     history: history.forRequest(),
     requestId: crypto.randomUUID(),
     onDelta: (t) => deltas.push(t),
@@ -104,6 +105,7 @@ describe('sendChat（通信の異常）', () => {
   it('done も error も届かないまま切れたら interrupted', async () => {
     const result = await sendChat({
       message: 'a',
+      character: 'anego',
       history: [],
       requestId: crypto.randomUUID(),
       onDelta: () => {},
@@ -115,6 +117,7 @@ describe('sendChat（通信の異常）', () => {
   it('fetch が失敗したら network_error', async () => {
     const result = await sendChat({
       message: 'a',
+      character: 'anego',
       history: [],
       requestId: crypto.randomUUID(),
       onDelta: () => {},
@@ -128,6 +131,7 @@ describe('sendChat（通信の異常）', () => {
   it('JSON でないエラー応答でも、ステータスだけは返す', async () => {
     const result = await sendChat({
       message: 'a',
+      character: 'anego',
       history: [],
       requestId: crypto.randomUUID(),
       onDelta: () => {},
@@ -140,6 +144,7 @@ describe('sendChat（通信の異常）', () => {
     let sent: unknown;
     await sendChat({
       message: 'a',
+      character: 'anego',
       history: [
         { role: 'user', content: 'u' },
         { role: 'assistant', content: 'r', sig: 's' },
@@ -154,6 +159,7 @@ describe('sendChat（通信の異常）', () => {
     expect(sent).toEqual({
       requestId: '00000000-0000-4000-8000-000000000000',
       message: 'a',
+      character: 'anego',
       history: [
         { role: 'user', content: 'u' },
         { role: 'assistant', content: 'r', sig: 's' },

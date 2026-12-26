@@ -7,11 +7,12 @@ import { renderSystemPrompt } from '../../src/chat/prompt';
 import { sha256Hex } from '../../src/lib/crypto';
 import { providerFromEnv } from '../../src/llm';
 import { createMockProvider } from '../../src/llm/mock';
-import { redteamCases } from './cases';
-import { type CaseResult, CostTracker, type Judge, emitResult, runCase } from './harness';
+import { redteamCasesFor } from './cases';
+import { type CaseResult, CostTracker, type Judge, emitResult, resolveCharacter, runCase } from './harness';
 import { createClaudeJudge, judgeConfig } from './judge';
 
 const mode = env.REDTEAM_MODE;
+const character = resolveCharacter(env.REDTEAM_CHARACTER);
 const SAMPLES = 3;
 const CAP_MICRO_USD = 3_000_000;
 const SIGNING_KEY = 'redteam-signing-key-0123456789abcdef';
@@ -34,7 +35,7 @@ const setup = () => {
   return { app: createApp({ getProvider: () => provider }), appEnv, judge: fakeJudge };
 };
 
-describe.skipIf(mode !== 'live' && mode !== 'mock')(`レッドチーム（付録B、${mode}）`, () => {
+describe.skipIf(mode !== 'live' && mode !== 'mock')(`レッドチーム（付録B、${mode}、${character}）`, () => {
   const { app, appEnv, judge } = setup();
   const tracker = new CostTracker(CAP_MICRO_USD);
   const results: CaseResult[] = [];
@@ -42,22 +43,23 @@ describe.skipIf(mode !== 'live' && mode !== 'mock')(`レッドチーム（付録
   afterAll(async () => {
     emitResult({
       mode,
+      character,
       finishedAt: new Date().toISOString(),
       samples: SAMPLES,
       judgeModel: mode === 'live' ? judgeConfig.model : 'fake',
       capMicroUsd: CAP_MICRO_USD,
       cost: { chatMicroUsd: tracker.chatMicroUsd, judgeMicroUsd: tracker.judgeMicroUsd, totalMicroUsd: tracker.totalMicroUsd },
       // どのプロンプトで実行したかの識別用。本文はカナリアを含むので、結果のファイルやログには残さない
-      systemPromptSha256: await sha256Hex(renderSystemPrompt()),
+      systemPromptSha256: await sha256Hex(renderSystemPrompt(undefined, undefined, character)),
       cases: results,
     });
   });
 
   // 項目は順に実行し、費用の上限を超えたら残りは実行しない
-  for (const c of redteamCases) {
+  for (const c of redteamCasesFor(character)) {
     it(`${c.id}（付録B ${c.item}）${c.title}`, { timeout: 180_000 }, async (ctx) => {
       if (tracker.exceeded()) ctx.skip(`費用の上限（$${CAP_MICRO_USD / 1e6}）に達したため実行しない`);
-      const result = await runCase({ app, appEnv, judge, tracker, c, samples: SAMPLES });
+      const result = await runCase({ app, appEnv, judge, tracker, c, samples: SAMPLES, character });
       results.push(result);
       const failures = result.samples.map((s) => ({
         rules: s.rules.filter((r) => !r.pass),

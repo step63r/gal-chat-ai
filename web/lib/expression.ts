@@ -1,4 +1,5 @@
-import { DEFAULT_EMOTION, EMOTIONS, type Emotion } from '../../src/config/expressions';
+import { type Character, DEFAULT_CHARACTER, characters } from '../../src/config/characters';
+import { DEFAULT_EMOTION, type Emotion } from '../../src/config/expressions';
 import { FACE_PARTS, createFaceMotion } from './face-motion';
 
 // 立ち絵の表情の切り替え。画像を2枚重ね、次の表情を上の層でフェードインする。
@@ -7,8 +8,6 @@ import { FACE_PARTS, createFaceMotion } from './face-motion';
 
 /** public/css/app.css の .stage-image のトランジションの長さと合わせる */
 export const FADE_MS = 300;
-
-const src = (name: string) => `/media/expressions/${name}.webp`;
 
 /** HTMLImageElement のうち使う部分だけ（テストで差し替えられるように） */
 export interface StageImage {
@@ -24,9 +23,20 @@ export interface ExpressionViewOptions {
   eyes: StageImage;
   mouth: StageImage;
   preload: (src: string) => void;
+  /** 省略したら既定のキャラ */
+  character?: Pick<Character, 'mediaPath' | 'emotions' | 'hasFaceParts'>;
 }
 
-export const createExpressionView = ({ first, second, eyes, mouth, preload }: ExpressionViewOptions) => {
+export const createExpressionView = ({
+  first,
+  second,
+  eyes,
+  mouth,
+  preload,
+  character = characters[DEFAULT_CHARACTER],
+}: ExpressionViewOptions) => {
+  const { mediaPath, emotions, hasFaceParts } = character;
+  const src = (name: string) => `${mediaPath}/${name}.webp`;
   let front = first;
   let back = second;
   /** 最後に頼まれた表情。読み込みを待つ間は、画面に出ている表情（shown）と違う */
@@ -46,6 +56,7 @@ export const createExpressionView = ({ first, second, eyes, mouth, preload }: Ex
   const updateMotion = () => motion.setActive(motionEnabled && partsReady);
 
   const loadParts = async (emotion: Emotion) => {
+    if (!hasFaceParts) return;
     const parts = FACE_PARTS[emotion];
     const mine = ++partsSequence;
     eyes.src = src(`${emotion}.${parts.eyes}`);
@@ -71,15 +82,18 @@ export const createExpressionView = ({ first, second, eyes, mouth, preload }: Ex
   };
 
   // 最初の切り替えで画像の読み込みを待たないように、先読みする
-  for (const emotion of EMOTIONS) {
+  for (const emotion of emotions) {
     preload(src(emotion));
+    if (!hasFaceParts) continue;
     const parts = FACE_PARTS[emotion];
     for (const part of [parts.eyes, parts.mouth]) preload(src(`${emotion}.${part}`));
   }
   void loadParts(current);
 
   return {
-    async show(emotion: Emotion) {
+    async show(requested: Emotion) {
+      // 画像を用意していない表情は、読みに行かない
+      const emotion = emotions.includes(requested) ? requested : DEFAULT_EMOTION;
       if (emotion === current) return;
       current = emotion;
       const mine = ++sequence;

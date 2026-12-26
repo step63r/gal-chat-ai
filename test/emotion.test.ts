@@ -110,6 +110,7 @@ describe('会話 API と画面をつないで', () => {
     const events: string[] = [];
     const result = await sendChat({
       message: 'やっほー',
+      character: 'anego',
       history: history.forRequest(),
       requestId: crypto.randomUUID(),
       onDelta: (t) => events.push(t),

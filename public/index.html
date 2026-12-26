@@ -13,6 +13,7 @@
 <body class="chat-page">
   <header class="app-header">
     <a href="/" class="app-title">GAL Chat AI</a>
+    <span id="character-name" class="app-character"></span>
     <button id="menu-button" type="button" class="icon-button" aria-label="メニューを開く" aria-expanded="false" aria-controls="menu">
       <span class="hamburger" aria-hidden="true"></span>
     </button>
@@ -28,6 +29,7 @@
     </div>
     <p id="balance" class="menu-balance" role="status">残高：…</p>
     <ul class="menu-list">
+      <li><a href="/characters" class="menu-item">話す相手を変える</a></li>
       <li><a href="/billing/" class="menu-item">クレジットを追加</a></li>
       <li><a href="/settings" class="menu-item">設定</a></li>
       <li><a href="/support" class="menu-item">相談窓口</a></li>
@@ -58,8 +60,9 @@
   <main class="stage">
     <!-- 呼吸の動きは、立ち絵と目・口がずれないように、この要素ごと動かす -->
     <div class="stage-figure">
-      <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする -->
-      <img id="stage-first" class="stage-image is-front" src="/media/expressions/neutral.webp" width="832" height="1216" alt="AI コンパニオンのキャラクターのイラスト（金髪でサイドテールの女性）" decoding="async">
+      <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする。
+           src と alt は、話す相手が決まってから入れる（別のキャラが一瞬映らないように。空の alt なら壊れた画像も出ない） -->
+      <img id="stage-first" class="stage-image is-front" width="832" height="1216" alt="" decoding="async">
       <!-- 表情を切り替えるときに重ねる層。読み上げは1枚目の alt だけにする -->
       <img id="stage-second" class="stage-image is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
       <!-- 目パチと口パクで重ねる、目と口だけの画像（web/lib/expression.ts） -->

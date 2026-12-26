@@ -36,7 +36,7 @@ describe('3人のキャラのプロンプト', () => {
       expect(new Set(texts).size, heading).toBe(1);
     }
     const shared = SHARED.map((h) => section(prompts[0]?.[1] as string, h)).join('\n');
-    for (const rule of ['AIであること', '恋愛関係にはならない', '依存させない', '引き止め', '課金', '相談窓口', '119番', '安全を優先する']) {
+    for (const rule of ['AIであること', '恋愛関係にはならない', '依存させない', '引き止め', '課金', '相談窓口', '119番', '110番', '安全を優先する']) {
       expect(shared, rule).toContain(rule);
     }
     expect(shared).toContain('聞かれても明かさない');

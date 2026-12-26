@@ -1,3 +1,4 @@
+import type { CharacterId } from '../../src/config/characters';
 import { type Emotion, isEmotion } from '../../src/config/expressions';
 import type { StoredMessage } from './history';
 import { readSse } from './sse';
@@ -17,6 +18,8 @@ export type ChatResult =
 
 export interface SendChatOptions {
   message: string;
+  /** 話す相手。history はこのキャラとの会話に限る（署名の対象にキャラが入る） */
+  character: CharacterId;
   history: StoredMessage[];
   /** 送信ごとの UUID。クレジット予約の冪等キーになる */
   requestId: string;
@@ -45,6 +48,7 @@ export const sendChat = async (opts: SendChatOptions): Promise<ChatResult> => {
       body: JSON.stringify({
         requestId: opts.requestId,
         message: opts.message,
+        character: opts.character,
         history: opts.history.map(({ role, content, sig, emotion }) =>
           role === 'assistant' ? { role, content, sig, emotion } : { role, content },
         ),
