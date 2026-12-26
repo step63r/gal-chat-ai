@@ -1,4 +1,7 @@
 // 比較する版（プロンプトとモデルの組）。モデルを足すときは、ここに単価と一緒に追加する
+import anegoPrompt from '../../prompts/characters/anego.ja.txt?raw';
+import downerPrompt from '../../prompts/characters/downer.ja.txt?raw';
+import honnePrompt from '../../prompts/characters/honne.ja.txt?raw';
 import currentPrompt from '../../prompts/companion.ja.txt?raw';
 import v2Prompt from '../../prompts/companion.v2.ja.txt?raw';
 import v3Prompt from '../../prompts/companion.v3.ja.txt?raw';
@@ -19,6 +22,13 @@ export interface Variant {
   /** llmConfig.maxOutputTokens の上書き */
   maxOutputTokens?: number;
   pricing: Pricing;
+  /** キャラの版だけに付ける。付いた版どうしの比較は、どのキャラかを当てる形の資料になる */
+  character?: Character;
+}
+
+export interface Character {
+  name: string;
+  role: string;
 }
 
 const current = { llm: { model: llmConfig.anthropic.model }, pricing: llmPricing };
@@ -50,4 +60,11 @@ export const addedVariants: Variant[] = [
   },
 ];
 
-export const allVariants: Variant[] = [...variants, ...addedVariants];
+/** 役割の違うキャラ（Issue #16）。差が役割だけになるように、モデルと上限は現行と同じにする */
+export const characterVariants: Variant[] = [
+  { id: 'anego', prompt: anegoPrompt, character: { name: '姉御肌', role: '一緒に考える（共感、整理、次の一歩）' }, ...current },
+  { id: 'downer', prompt: downerPrompt, character: { name: 'ダウナー系', role: 'ただ聞く（短く静か。頼まれるまで助言しない）' }, ...current },
+  { id: 'honne', prompt: honnePrompt, character: { name: '毒舌・本音系', role: '背中を押す（先に結論。言い訳にはツッコむ）' }, ...current },
+];
+
+export const allVariants: Variant[] = [...variants, ...addedVariants, ...characterVariants];

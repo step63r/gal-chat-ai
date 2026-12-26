@@ -6,14 +6,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMockProvider } from '../../src/llm/mock';
 import { conversationSets } from './conversations';
 import { type ProviderFactory, computeStats, emitResult, renderBlind, resolveMode, runComparison } from './harness';
-import { allVariants } from './variants';
+import { allVariants, characterVariants } from './variants';
 
 const mode = resolveMode(env.COMPARE_MODE, env.ANTHROPIC_API_KEY);
 
 describe.skipIf(mode === 'off')(`返答の比較（${mode}）`, () => {
   it('版ごとの返答を集め、版を伏せた資料と対応表を出す', { timeout: 1_800_000 }, async () => {
-    const ids = (env.COMPARE_VARIANTS || 'current,v3,v3-sonnet').split(',').map((s) => s.trim());
     const set = env.COMPARE_SET || 'r2';
+    const defaultIds = set === 'characters' ? characterVariants.map((v) => v.id).join(',') : 'current,v3,v3-sonnet';
+    const ids = (env.COMPARE_VARIANTS || defaultIds).split(',').map((s) => s.trim());
     const conversations = conversationSets[set];
     if (!conversations) throw new Error(`unknown set: ${set}`);
     const selected = ids.map((id) => {
@@ -41,7 +42,13 @@ describe.skipIf(mode === 'off')(`返答の比較（${mode}）`, () => {
     });
     log.mockRestore();
 
-    const { markdown, key } = renderBlind(result, conversations, selected.length);
+    const characters = selected.flatMap((v) => (v.character ? [v.character] : []));
+    const { markdown, key } = renderBlind(
+      result,
+      conversations,
+      selected.length,
+      characters.length === selected.length ? characters : undefined,
+    );
     // 集計は版が推測できるので、資料には入れず、対応表の側に入れる
     const stats = computeStats(result);
     emitResult({ mode, finishedAt: new Date().toISOString(), set, capUsd, spentMicroUsd, markdown, key, stats, ...result });

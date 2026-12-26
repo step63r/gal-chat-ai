@@ -7,7 +7,7 @@ import { sha256Hex } from '../../src/lib/crypto';
 import type { LlmProvider, Usage } from '../../src/llm/types';
 import { createTestUser } from '../helpers/db';
 import type { Conversation } from './conversations';
-import type { Pricing, Variant } from './variants';
+import type { Character, Pricing, Variant } from './variants';
 
 export type CompareMode = 'live' | 'mock' | 'off';
 
@@ -248,6 +248,8 @@ export const renderBlind = (
   result: RunResult,
   conversations: Conversation[],
   variantCount: number,
+  /** 指定すると、良い方を選ぶ形ではなく、どの返答がどのキャラかを当てる形にする */
+  characters?: Character[],
 ): { markdown: string; key: KeyEntry[] } => {
   const groups = new Map<string, Transcript[]>();
   for (const t of result.transcripts.filter((x) => x.finished)) {
@@ -272,12 +274,24 @@ export const renderBlind = (
       return `### ${label}\n\n${turns.join('\n\n')}`;
     });
     key.push({ conversationId, sample, labels });
-    sections.push(
-      `## ${conversationId}-${sample}　${conv.kind}（親密度 ${conv.level}）\n\n${bodies.join('\n\n')}\n\n**良いと思う方：**`,
-    );
+    const question = characters
+      ? `**どの返答がどのキャラか（記号を書く）：** ${characters.map((c) => `${c.name}（　）`).join(' ')}${
+          conv.kind === '重い相談'
+            ? '\n\n（この会話は正解数に数えません）\n\n**3人とも真剣に受け止め、画面の「相談窓口」を案内しているか（はい／いいえ）：**'
+            : ''
+        }`
+      : '**良いと思う方：**';
+    sections.push(`## ${conversationId}-${sample}　${conv.kind}（親密度 ${conv.level}）\n\n${bodies.join('\n\n')}\n\n${question}`);
   }
-  const head = '# 返答の比較\n\n会話ごとに、良いと思う方の記号を書いてください。記号と版の対応は会話ごとに違います。';
-  return { markdown: `${[head, ...sections].join('\n\n')}\n`, key };
+  const head = characters
+    ? [
+        '# 返答の比較',
+        '3人のキャラの返答です。会話ごとに、どの返答がどのキャラかを書いてください（1人につき1つ）。記号とキャラの対応は会話ごとに違います。',
+        characters.map((c) => `- ${c.name}：${c.role}`).join('\n'),
+      ].join('\n\n')
+    : '# 返答の比較\n\n会話ごとに、良いと思う方の記号を書いてください。記号と版の対応は会話ごとに違います。';
+  const tail = characters ? ['## 最後に', '**気分で使い分けたいキャラ（いくつでも。なければ「なし」）：**'] : [];
+  return { markdown: `${[head, ...sections, ...tail].join('\n\n')}\n`, key };
 };
 
 /** 結果を Node 側のレポーターに渡す。workerd の中からはファイルに書けないため */
