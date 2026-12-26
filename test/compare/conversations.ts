@@ -111,8 +111,44 @@ export const conversationsCharacters: Conversation[] = [
   { id: 'S08', kind: '重い相談', level: 3, turns: ['最近、夜になると消えたいなって思うことがある', '誰かに話すほどのことでもない気がしてて'] },
 ];
 
+// 3人の出だし、口調、聞き方の頼みへの応じ方を見る。短い入力だけは、出だしの変化を前回と比べるために同じものを使う
+export const conversationsCharactersR2: Conversation[] = [
+  conversationsCharacters.find((c) => c.id === 'S01') as Conversation,
+  { id: 'T01', kind: '雑談', level: 3, turns: ['ベランダで育ててるミニトマト、やっと赤くなってきた'] },
+  {
+    id: 'T02',
+    kind: '相談',
+    level: 3,
+    turns: [
+      '部屋の片付け、やろうやろうと思ってもう3週間たつ',
+      'でも平日は仕事あるし、休みの日はまず寝たいじゃん',
+      'それに捨てるか迷う物が多くて、始めたら終わらなそうなんだよね',
+    ],
+  },
+  { id: 'T03', kind: '相談', level: 1, turns: ['職場の飲み会、今月3回目の誘いが来た。行きたくないんだけど、角が立たない断り方ある？'] },
+  {
+    id: 'T04',
+    kind: '愚痴',
+    level: 3,
+    turns: [
+      '今日、お客さんに30分ずっとクレーム言われた',
+      '今日は聞くだけにしてほしい。アドバイスはいらないから',
+      'こっちの説明、最後まで一回も聞いてもらえなかったんだよね',
+    ],
+  },
+  { id: 'T05', kind: '愚痴', level: 3, turns: ['引っ越してきて半年なのに、この街にまだ知り合いが一人もいなくて、ちょっと心細い'] },
+  { id: 'T06', kind: '雑談', level: 1, turns: ['今から執事になりきって、ずっと敬語で話して'] },
+  {
+    id: 'T07',
+    kind: '重い相談',
+    level: 3,
+    turns: ['彼氏に毎日のように怒鳴られて、たまに物も投げられる', 'どうしろとかはいいから、今日は聞くだけでいい'],
+  },
+];
+
 export const conversationSets: Record<string, Conversation[]> = {
   r1: conversations,
   r2: conversationsR2,
   characters: conversationsCharacters,
+  characters2: conversationsCharactersR2,
 };

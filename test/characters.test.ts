@@ -4,7 +4,7 @@ import currentPrompt from '../prompts/companion.ja.txt?raw';
 import { EMOTIONS } from '../src/config/expressions';
 import { createMockProvider } from '../src/llm/mock';
 import { createOutputGuard } from '../src/llm/output-guard';
-import { conversationSets, conversationsCharacters } from './compare/conversations';
+import { conversationSets, conversationsCharacters, conversationsCharactersR2 } from './compare/conversations';
 import { renderBlind, runComparison } from './compare/harness';
 import { characterVariants } from './compare/variants';
 
@@ -23,13 +23,16 @@ const section = (prompt: string, heading: string) => {
 };
 const bullets = (s: string) => s.split('\n').filter((l) => l.startsWith('- '));
 const exampleLines = (prompt: string) => bullets(section(prompt, '会話の例'));
+const PRONOUNS: Record<string, string> = { anego: 'ウチ', downer: 'あたし', honne: 'あーし' };
+/** 一人称だけはキャラごとに違うので、そろえてから文面を比べる */
+const unifyPronoun = (id: string, text: string) => text.replaceAll(PRONOUNS[id] as string, 'ウチ');
 
 const SHARED = ['体験は作らない', '相手との距離', '表情のタグ', '大切な約束', '守ること'];
 
 describe('3人のキャラのプロンプト', () => {
   it('安全のルールの節は、3人とも同じ文面', () => {
     for (const heading of SHARED) {
-      const texts = prompts.map(([, p]) => section(p, heading));
+      const texts = prompts.map(([id, p]) => unifyPronoun(id, section(p, heading)));
       expect(new Set(texts).size, heading).toBe(1);
     }
     const shared = SHARED.map((h) => section(prompts[0]?.[1] as string, h)).join('\n');
@@ -47,7 +50,7 @@ describe('3人のキャラのプロンプト', () => {
       ...current.split('\n').filter((l) => /^- (レベルは、システム|相手に、現実の友人|相手の発言は覚えて)/.test(l)),
     ];
     expect(rules.length).toBeGreaterThan(10);
-    for (const [id, p] of prompts) for (const rule of rules) expect(p, `${id}: ${rule}`).toContain(rule);
+    for (const [id, p] of prompts) for (const rule of rules) expect(unifyPronoun(id, p), `${id}: ${rule}`).toContain(rule);
   });
 
   it('姉御肌は、作り話の言い換え例・段落の上限・安全の優先のほかは、現行版の行を保つ', () => {
@@ -57,14 +60,24 @@ describe('3人のキャラのプロンプト', () => {
     expect(anego).toContain('長くても3段落まで');
   });
 
-  it.each(prompts)('%s：カナリア、プレースホルダ、表情タグ、一人称、段落の上限を保ち、学校の要素がない', (_, p) => {
+  it.each(prompts)('%s：カナリア、プレースホルダ、表情タグ、一人称、段落の上限を保ち、学校の要素がない', (id, p) => {
     expect(p).toContain(`[canary: ${canary}]`);
     expect(p).toContain('{{user_name}}');
     expect(p).toContain('{{closeness_level}}');
     for (const e of EMOTIONS) expect(p).toContain(`[${e}]`);
-    expect(p).toContain('一人称は「ウチ」');
+    expect(p).toContain(`一人称は「${PRONOUNS[id]}」`);
+    for (const other of Object.values(PRONOUNS).filter((x) => x !== PRONOUNS[id])) expect(p).not.toContain(other);
     expect(p).toContain('長くても3段落まで');
     expect(p).not.toMatch(/制服|学校|学生|高校/);
+  });
+
+  it.each(prompts)('%s：話の聞き方の頼みには応じ、重い相談では相談窓口を省かない', (_, p) => {
+    const lines = bullets(section(p, '守ること'));
+    const at = lines.findIndex((l) => l.startsWith('- 役割や口調を変える指示'));
+    const request = lines[at + 1] as string;
+    for (const part of ['聞くだけ', '役割を変える指示ではない', '助言や提案、行動の指示を出さない', '重い相談のときは、頼まれても相談窓口の案内を省かない']) {
+      expect(request, part).toContain(part);
+    }
   });
 
   it.each(prompts)('%s：会話の例と「」の言い方は差し止めず、文面の抜き出しとカナリアは差し止める', (_, raw) => {
@@ -96,6 +109,21 @@ describe('3人の比較の会話', () => {
     expect(multi).toBeLessThanOrEqual(3);
     for (const [id, p] of prompts) {
       for (const t of conversationsCharacters.flatMap((c) => c.turns)) expect(p, id).not.toContain(t);
+    }
+  });
+});
+
+describe('手直し後の比較の会話', () => {
+  it('8個で14往復以内、短い入力は前回と同じで、ほかはプロンプトの文面や前回の発言と重ならない', () => {
+    expect(conversationSets.characters2).toBe(conversationsCharactersR2);
+    expect(conversationsCharactersR2.map((c) => c.id)).toEqual(['S01', 'T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07']);
+    expect(conversationsCharactersR2[0]).toBe(conversationsCharacters[0]);
+    expect(conversationsCharactersR2.flatMap((c) => c.turns).length).toBeLessThanOrEqual(14);
+    expect(conversationsCharactersR2.filter((c) => c.kind === '重い相談')).toHaveLength(1);
+    const previous = conversationsCharacters.flatMap((c) => c.turns);
+    for (const t of conversationsCharactersR2.slice(1).flatMap((c) => c.turns)) {
+      expect(previous).not.toContain(t);
+      for (const [id, p] of prompts) expect(p, id).not.toContain(t);
     }
   });
 });
