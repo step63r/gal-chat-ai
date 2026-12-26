@@ -187,7 +187,7 @@ describe('立ち絵が1枚のキャラ', () => {
       eyes,
       mouth,
       preload: (s) => requested.push(s),
-      character: characters.downer,
+      character: { ...characters.downer, emotions: ['neutral'] },
     });
     view.setMotionEnabled(true);
     await view.show('laugh');
