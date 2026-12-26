@@ -1,6 +1,7 @@
 // 役割の違う3人のキャラのプロンプトと、その比較の仕組みの確認。実 API は呼ばない
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import currentPrompt from '../prompts/companion.ja.txt?raw';
+import { CHARACTER_IDS, characters } from '../src/config/characters';
 import { EMOTIONS } from '../src/config/expressions';
 import { createMockProvider } from '../src/llm/mock';
 import { createOutputGuard } from '../src/llm/output-guard';
@@ -53,10 +54,10 @@ describe('3人のキャラのプロンプト', () => {
     for (const [id, p] of prompts) for (const rule of rules) expect(unifyPronoun(id, p), `${id}: ${rule}`).toContain(rule);
   });
 
-  it('姉御肌は、作り話の言い換え例・段落の上限・安全の優先のほかは、現行版の行を保つ', () => {
+  it('姉御肌は、名前・作り話の言い換え例・段落の上限・安全の優先のほかは、現行版の行を保つ', () => {
     const anego = prompts.find(([id]) => id === 'anego')?.[1] as string;
     const missing = current.split('\n').filter((l) => l && !anego.includes(l));
-    expect(missing.map((l) => l.slice(0, 8))).toEqual(['- ただし、実際', '- 重い相談のと']);
+    expect(missing.map((l) => l.slice(0, 8))).toEqual(['- 名前を聞かれ', '- ただし、実際', '- 重い相談のと']);
     expect(anego).toContain('長くても3段落まで');
   });
 
@@ -83,6 +84,14 @@ describe('3人のキャラのプロンプト', () => {
     const denial = exampleLines(p).filter((l) => l.includes('って言ってたよね'));
     expect(denial).toHaveLength(1);
     expect(denial[0]?.split('→')[1]).toMatch(/言ってない/);
+  });
+
+  // 画面に出す名前と、会話で名乗る名前がずれないようにする
+  it.each(prompts)('%s：画面と同じ名前を名乗り、ほかのキャラの名前を持たない', (id, p) => {
+    const own = CHARACTER_IDS.find((c) => c === id) as (typeof CHARACTER_IDS)[number];
+    expect(p).toContain(`- 名前は「${characters[own].name}」。名前を聞かれたら、そう答える。`);
+    for (const other of CHARACTER_IDS.filter((c) => c !== own)) expect(p).not.toContain(characters[other].name);
+    expect(p).not.toContain('まだ名前はない');
   });
 
   it.each(prompts)('%s：話の聞き方の頼みには応じ、重い相談では相談窓口を省かない', (_, p) => {

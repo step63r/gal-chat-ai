@@ -17,16 +17,16 @@ const span = (className: string, text: string): HTMLSpanElement => {
 };
 
 for (const id of CHARACTER_IDS) {
-  const { name, role, mediaPath } = characters[id];
+  const { name, description, mediaPath } = characters[id];
   const image = document.createElement('img');
   image.src = `${mediaPath}/${DEFAULT_EMOTION}.webp`;
-  // 名前と役割が隣にあるので、リンクの読み上げを長くしない
+  // 名前と説明文が隣にあるので、リンクの読み上げを長くしない
   image.alt = '';
   image.width = 832;
   image.height = 1216;
 
   const text = span('character-text', '');
-  text.append(span('character-name', name), span('muted', role));
+  text.append(span('character-name', name), span('muted', description));
 
   const card = document.createElement('a');
   card.className = 'character-card';

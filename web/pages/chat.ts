@@ -1,4 +1,4 @@
-import { DEFAULT_CHARACTER, characters } from '../../src/config/characters';
+import { DEFAULT_CHARACTER, characters, stageAlt } from '../../src/config/characters';
 import { DEFAULT_EMOTION, isEmotion } from '../../src/config/expressions';
 import { chatLimits } from '../../src/config/llm';
 import { startBackdrop } from '../lib/backdrop';
@@ -41,7 +41,7 @@ if (chosen) {
   saveCharacter(chosen);
   // URL に相手を残して、再読み込みしてもタブごとの相手が変わらないようにする
   window.history.replaceState(null, '', `/?character=${chosen}`);
-  stageFirst.alt = character.alt;
+  stageFirst.alt = stageAlt(character);
   stageFirst.src = `${character.mediaPath}/${DEFAULT_EMOTION}.webp`;
   byId('character-name').textContent = character.name;
 }

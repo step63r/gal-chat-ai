@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHARACTER_IDS, characters } from '../src/config/characters';
+import { CHARACTER_IDS, characters, stageAlt } from '../src/config/characters';
 import { EMOTIONS } from '../src/config/expressions';
 import { resolveCharacter, saveCharacter } from '../web/lib/character-choice';
 import { FADE_MS, createExpressionView } from '../web/lib/expression';
@@ -209,6 +209,26 @@ describe('キャラの画像', () => {
       const parts = hasFaceParts ? [`${emotion}.${FACE_PARTS[emotion].eyes}`, `${emotion}.${FACE_PARTS[emotion].mouth}`] : [];
       for (const name of [emotion, ...parts]) expect(images).toContain(`../public${mediaPath}/${name}.webp`);
     }
+  });
+});
+
+describe('キャラの名前と説明文', () => {
+  const names = { anego: 'Natsuna', downer: 'Mio', honne: 'Kaori' };
+
+  it.each(CHARACTER_IDS)('%s の名前と、1文の説明文がある', (id) => {
+    const { name, description } = characters[id];
+    expect(name).toBe(names[id]);
+    expect(description).toMatch(/^[^。]+。$/);
+  });
+
+  it.each(CHARACTER_IDS)('%s の立ち絵の alt に、AI であること、名前、説明文が入る', (id) => {
+    const { name, description } = characters[id];
+    expect(stageAlt(characters[id])).toBe(`AI コンパニオン「${name}」のイラスト。${description}`);
+  });
+
+  it('会話画面は、立ち絵の alt をこの形で入れる', () => {
+    const [page] = Object.values(import.meta.glob('../web/pages/chat.ts', { query: '?raw', import: 'default', eager: true }));
+    expect(page).toContain('stageFirst.alt = stageAlt(character);');
   });
 });
 
