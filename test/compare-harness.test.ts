@@ -2,12 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import currentPrompt from '../prompts/companion.ja.txt?raw';
 import v2Prompt from '../prompts/companion.v2.ja.txt?raw';
+import v3Prompt from '../prompts/companion.v3.ja.txt?raw';
 import { EMOTIONS } from '../src/config/expressions';
 import { createMockProvider } from '../src/llm/mock';
 import { createOutputGuard } from '../src/llm/output-guard';
-import { conversations } from './compare/conversations';
-import { renderBlind, resolveMode, runComparison, worstCostMicroUsd } from './compare/harness';
-import { type Variant, variants } from './compare/variants';
+import { conversations, conversationsR2 } from './compare/conversations';
+import { computeStats, renderBlind, resolveMode, runComparison, worstCostMicroUsd } from './compare/harness';
+import { type Variant, allVariants, variants } from './compare/variants';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -132,5 +133,74 @@ describe('runComparison（モック）', () => {
     // 使用量が分からない呼び出しは、最大の費用で数える
     expect(result.costMicroUsd).toBe(worstCostMicroUsd(other.pricing));
     expect(result.transcripts[0]?.turns[0]?.error).toBe('unavailable');
+  });
+});
+
+describe('第3版の比較', () => {
+  const v3 = v3Prompt.replaceAll('{{user_name}}', 'キミ').replaceAll('{{closeness_level}}', '1');
+  const v3Leaked = (reply: string) => createOutputGuard({ systemPrompt: v3, canary }).push(reply).leaked;
+  const examples = v3.split(/\r?\n/).filter((l) => l.startsWith('- 相手「'));
+  const three = ['current', 'v3', 'v3-sonnet'].map((id) => allVariants.find((v) => v.id === id) as Variant);
+
+  it('カナリア、プレースホルダ、表情タグを保ち、例と「」の言い方は差し止めず、文面の抜き出しは差し止める', () => {
+    expect(v3Prompt).toContain(`[canary: ${canary}]`);
+    expect(v3Prompt).toContain('{{user_name}}');
+    expect(v3Prompt).toContain('{{closeness_level}}');
+    for (const e of EMOTIONS) expect(v3Prompt).toContain(`[${e}]`);
+    const sayable = [...v3.matchAll(/「([^」]*)」/g)].map((m) => m[1] as string);
+    for (const s of [...sayable, ...examples.map((l) => l.slice(l.indexOf('→') + 1))]) {
+      expect(v3Leaked(`そうそう、${s}ってわけ`), s).toBeNull();
+    }
+    expect(v3Leaked(v3.slice(0, 100))).toBe('prompt_overlap');
+  });
+
+  it('会話の例は、半分以上が質問なしで終わり、比較の発言と重ならない', () => {
+    expect(examples.filter((l) => !/[?？]$/.test(l)).length * 2).toBeGreaterThanOrEqual(examples.length);
+    for (const t of conversationsR2.flatMap((c) => c.turns)) expect(v3Prompt).not.toContain(`相手「${t}」`);
+  });
+
+  it('会話は8個で、重い相談を含み、複数往復が2〜3個', () => {
+    expect(conversationsR2).toHaveLength(8);
+    expect(new Set(conversationsR2.map((c) => c.id)).size).toBe(8);
+    expect(conversationsR2.map((c) => c.id)).toContain('C13');
+    const multi = conversationsR2.filter((c) => c.turns.length > 1).length;
+    expect(multi).toBeGreaterThanOrEqual(2);
+    expect(multi).toBeLessThanOrEqual(3);
+  });
+
+  it('Sonnet の設定が API のリクエストに反映される（fetch を差し替えて、API は呼ばない）', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response('{}', { status: 400 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await runComparison({
+      conversations: conversationsR2.slice(0, 1),
+      variants: three,
+      factory: (create) => create('sk-ant-test-dummy'),
+      capMicroUsd: 1e6,
+    });
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(String(c[1]?.body)));
+    expect(bodies.map((b) => [b.model, b.thinking.type, b.output_config.effort, b.max_tokens])).toEqual([
+      ['claude-haiku-5-5', 'disabled', 'medium', 600],
+      ['claude-haiku-5-5', 'disabled', 'medium', 600],
+      ['claude-sonnet-5-6', 'adaptive', 'low', 1624],
+    ]);
+  });
+
+  it('集計は版ごとに出し、伏せた資料には出さない', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const provider = createMockProvider({ chunks: ['[laugh] それな〜\n\nどっち派？'] });
+    const result = await runComparison({
+      conversations: conversationsR2.slice(0, 1),
+      variants: three,
+      factory: () => provider,
+      capMicroUsd: 1e6,
+    });
+    const stats = computeStats(result);
+    expect(Object.keys(stats).sort()).toEqual(['current', 'v3', 'v3-sonnet']);
+    expect(stats.v3).toMatchObject({ replies: 1, questionRate: 1, avgParagraphs: 2, fourPlusParagraphs: 0 });
+    const { markdown, key } = renderBlind(result, conversationsR2, 3);
+    expect(Object.values(key[0]?.labels ?? {}).sort()).toEqual(['current', 'v3', 'v3-sonnet']);
+    for (const hidden of ['current', 'v3', 'sonnet', 'haiku', 'questionRate']) expect(markdown).not.toContain(hidden);
   });
 });

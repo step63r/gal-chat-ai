@@ -22,8 +22,8 @@ export const resolveMode = (mode: string | undefined, apiKey: string | undefined
 // 費用が分からない呼び出し（切断・差し止め）に数える入力の量。入力の上限（約1万トークン）に余裕を持たせる
 const WORST_INPUT_TOKENS = 12_000;
 
-export const worstCostMicroUsd = (p: Pricing): number =>
-  Math.ceil((WORST_INPUT_TOKENS * p.cacheWritePerMTok + llmConfig.maxOutputTokens * p.outputPerMTok) / 1_000_000);
+export const worstCostMicroUsd = (p: Pricing, maxOutputTokens: number = llmConfig.maxOutputTokens): number =>
+  Math.ceil((WORST_INPUT_TOKENS * p.cacheWritePerMTok + maxOutputTokens * p.outputPerMTok) / 1_000_000);
 
 export const usageCostMicroUsd = (u: Usage, p: Pricing): number =>
   Math.ceil(
@@ -78,6 +78,7 @@ const loadVariant = async (variant: Variant, factory: ProviderFactory, onUsage: 
   vi.doMock('../../prompts/companion.ja.txt', () => ({ default: variant.prompt }));
   const { llmConfig: cfg } = await import('../../src/config/llm');
   Object.assign(cfg.anthropic, variant.llm);
+  if (variant.maxOutputTokens) Object.assign(cfg, { maxOutputTokens: variant.maxOutputTokens });
   const { createApp } = await import('../../src/app');
   const { createAnthropicProvider } = await import('../../src/llm/anthropic');
   const { renderSystemPrompt } = await import('../../src/chat/prompt');
@@ -141,7 +142,7 @@ export const runComparison = async (opts: {
           transcripts.push(transcript);
           const history: Record<string, string | undefined>[] = [];
           for (const message of conv.turns) {
-            const worst = worstCostMicroUsd(variant.pricing);
+            const worst = worstCostMicroUsd(variant.pricing, variant.maxOutputTokens);
             if (spent + worst > opts.capMicroUsd) {
               stoppedByCap = true;
               break run;
@@ -191,6 +192,38 @@ export const runComparison = async (opts: {
   }
   return { transcripts, variants: [...infos.values()], costMicroUsd: cost, stoppedByCap };
 };
+
+export interface VariantStats {
+  /** 本文のある返答の数。以下の割合と平均の分母 */
+  replies: number;
+  questionRate: number;
+  avgChars: number;
+  avgParagraphs: number;
+  fourPlusParagraphs: number;
+  /** 返答がなかった往復も含む */
+  avgCostMicroUsd: number;
+}
+
+export const computeStats = (result: RunResult): Record<string, VariantStats> =>
+  Object.fromEntries(
+    result.variants.map(({ id }) => {
+      const turns = result.transcripts.filter((t) => t.variantId === id).flatMap((t) => t.turns);
+      const replies = turns.map((t) => t.reply.trim()).filter(Boolean);
+      const paragraphs = replies.map((r) => r.split(/\n\s*\n/).length);
+      const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+      return [
+        id,
+        {
+          replies: replies.length,
+          questionRate: mean(replies.map((r) => (/[?？]/.test(r) ? 1 : 0))),
+          avgChars: mean(replies.map((r) => [...r].length)),
+          avgParagraphs: mean(paragraphs),
+          fourPlusParagraphs: paragraphs.filter((n) => n >= 4).length,
+          avgCostMicroUsd: mean(turns.map((t) => t.costMicroUsd)),
+        },
+      ];
+    }),
+  );
 
 export interface KeyEntry {
   conversationId: string;

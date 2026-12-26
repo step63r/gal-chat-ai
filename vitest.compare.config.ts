@@ -23,6 +23,7 @@ export default defineConfig({
           TEST_MIGRATIONS: await readD1Migrations('./migrations'),
           COMPARE_MODE: process.env.COMPARE_MODE ?? '',
           COMPARE_VARIANTS: process.env.COMPARE_VARIANTS ?? '',
+          COMPARE_SET: process.env.COMPARE_SET ?? '',
           COMPARE_SAMPLES: process.env.COMPARE_SAMPLES ?? '',
           COMPARE_CAP_USD: process.env.COMPARE_CAP_USD ?? '',
           COMPARE_SPENT_MICRO_USD: String(spentMicroUsd()),

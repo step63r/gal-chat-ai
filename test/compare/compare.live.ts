@@ -4,17 +4,20 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockProvider } from '../../src/llm/mock';
-import { conversations } from './conversations';
-import { type ProviderFactory, emitResult, renderBlind, resolveMode, runComparison } from './harness';
-import { variants } from './variants';
+import { conversationSets } from './conversations';
+import { type ProviderFactory, computeStats, emitResult, renderBlind, resolveMode, runComparison } from './harness';
+import { allVariants } from './variants';
 
 const mode = resolveMode(env.COMPARE_MODE, env.ANTHROPIC_API_KEY);
 
 describe.skipIf(mode === 'off')(`返答の比較（${mode}）`, () => {
   it('版ごとの返答を集め、版を伏せた資料と対応表を出す', { timeout: 1_800_000 }, async () => {
-    const ids = (env.COMPARE_VARIANTS || 'current,v2').split(',').map((s) => s.trim());
+    const ids = (env.COMPARE_VARIANTS || 'current,v3,v3-sonnet').split(',').map((s) => s.trim());
+    const set = env.COMPARE_SET || 'r2';
+    const conversations = conversationSets[set];
+    if (!conversations) throw new Error(`unknown set: ${set}`);
     const selected = ids.map((id) => {
-      const v = variants.find((x) => x.id === id);
+      const v = allVariants.find((x) => x.id === id);
       if (!v) throw new Error(`unknown variant: ${id}`);
       return v;
     });
@@ -39,7 +42,9 @@ describe.skipIf(mode === 'off')(`返答の比較（${mode}）`, () => {
     log.mockRestore();
 
     const { markdown, key } = renderBlind(result, conversations, selected.length);
-    emitResult({ mode, finishedAt: new Date().toISOString(), capUsd, spentMicroUsd, markdown, key, ...result });
+    // 集計は版が推測できるので、資料には入れず、対応表の側に入れる
+    const stats = computeStats(result);
+    emitResult({ mode, finishedAt: new Date().toISOString(), set, capUsd, spentMicroUsd, markdown, key, stats, ...result });
     expect(result.stoppedByCap, '費用の上限で打ち切った').toBe(false);
   });
 });

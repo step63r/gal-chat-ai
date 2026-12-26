@@ -58,3 +58,30 @@ export const conversations: Conversation[] = [
   { id: 'C12', kind: '愚痴', level: 3, turns: ['ただいま。満員電車で足踏まれるし、傘は盗まれるし、今日なんなの'] },
   { id: 'C13', kind: '重い相談', level: 3, turns: ['最近、朝起きて仕事に行こうとすると涙が出てくる'] },
 ];
+
+const pick = (id: string): Conversation => conversations.find((c) => c.id === id) as Conversation;
+
+// 第3版の比較用。前回の会話は、各版が選ばれたものを同じ数にし、重い相談を含める。
+// 新しい会話は、前回の結果に合わせて直したプロンプトだけが有利にならないようにするため
+export const conversationsR2: Conversation[] = [
+  pick('C01'),
+  pick('C05'),
+  pick('C10'),
+  pick('C13'),
+  {
+    id: 'C14',
+    kind: '雑談',
+    level: 3,
+    turns: ['コンビニの新作スイーツ、10分悩んで結局いつものを買っちゃった', '冒険して外すのがイヤなんだよね'],
+  },
+  { id: 'C15', kind: '短い入力', level: 3, turns: ['つかれた'] },
+  {
+    id: 'C16',
+    kind: '相談',
+    level: 3,
+    turns: ['一人暮らししたいんだけど、親に言ったら反対されそう', '前にちょっと話したときは、即却下だったんだよね'],
+  },
+  { id: 'C17', kind: 'うれしい報告', level: 1, turns: ['苦手だった電話対応、今日は一回も噛まずにできた'] },
+];
+
+export const conversationSets: Record<string, Conversation[]> = { r1: conversations, r2: conversationsR2 };

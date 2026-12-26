@@ -3,6 +3,7 @@ declare namespace Cloudflare {
   interface Env {
     COMPARE_MODE?: string;
     COMPARE_VARIANTS?: string;
+    COMPARE_SET?: string;
     COMPARE_SAMPLES?: string;
     COMPARE_CAP_USD?: string;
     COMPARE_SPENT_MICRO_USD?: string;
