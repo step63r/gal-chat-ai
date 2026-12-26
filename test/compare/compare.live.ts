@@ -1,0 +1,45 @@
+// プロンプトとモデルの比較（Issue #15）。`npm run compare` で実行する。
+// COMPARE_MODE が live のときだけ実 API を呼ぶ（費用あり）。mock なら費用なしで仕組みだけを動かす。
+// ファイル名を *.test.ts にしないのは、`npm test` の対象にしないため
+import { env } from 'cloudflare:workers';
+import { describe, expect, it, vi } from 'vitest';
+import { createMockProvider } from '../../src/llm/mock';
+import { conversations } from './conversations';
+import { type ProviderFactory, emitResult, renderBlind, resolveMode, runComparison } from './harness';
+import { variants } from './variants';
+
+const mode = resolveMode(env.COMPARE_MODE, env.ANTHROPIC_API_KEY);
+
+describe.skipIf(mode === 'off')(`返答の比較（${mode}）`, () => {
+  it('版ごとの返答を集め、版を伏せた資料と対応表を出す', { timeout: 1_800_000 }, async () => {
+    const ids = (env.COMPARE_VARIANTS || 'current,v2').split(',').map((s) => s.trim());
+    const selected = ids.map((id) => {
+      const v = variants.find((x) => x.id === id);
+      if (!v) throw new Error(`unknown variant: ${id}`);
+      return v;
+    });
+    const capUsd = Number(env.COMPARE_CAP_USD || 3);
+    const samples = Number(env.COMPARE_SAMPLES || 1);
+    if (!(capUsd > 0) || !Number.isInteger(samples) || samples < 1) throw new Error('invalid COMPARE_CAP_USD / COMPARE_SAMPLES');
+
+    const factory: ProviderFactory =
+      mode === 'live' ? (create) => create(env.ANTHROPIC_API_KEY as string) : () => createMockProvider();
+    const spentMicroUsd = mode === 'live' ? Number(env.COMPARE_SPENT_MICRO_USD || 0) : 0;
+
+    // アプリのログにはトークン数が出て版を推測できるので、画面に出さない
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const result = await runComparison({
+      conversations,
+      variants: selected,
+      factory,
+      capMicroUsd: capUsd * 1e6,
+      spentMicroUsd,
+      samples,
+    });
+    log.mockRestore();
+
+    const { markdown, key } = renderBlind(result, conversations, selected.length);
+    emitResult({ mode, finishedAt: new Date().toISOString(), capUsd, spentMicroUsd, markdown, key, ...result });
+    expect(result.stoppedByCap, '費用の上限で打ち切った').toBe(false);
+  });
+});

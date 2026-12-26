@@ -10,7 +10,8 @@
     "build:web": "node scripts/build-web.mjs",
     "cf-typegen": "wrangler types --strict-vars=false",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "redteam": "vitest run --config vitest.redteam.config.ts"
+    "redteam": "vitest run --config vitest.redteam.config.ts",
+    "compare": "vitest run --config vitest.compare.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
