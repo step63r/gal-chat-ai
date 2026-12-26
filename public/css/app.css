@@ -381,6 +381,25 @@ body.chat-page {
   overflow: hidden;
 }
 
+.stage-figure {
+  position: absolute;
+  inset: 0;
+  /* 足元が入力欄から浮かないように、下辺を固定して伸ばす */
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage-figure {
+    animation: breathe 3.5s ease-in-out infinite;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.01);
+  }
+}
+
 /* 立ち絵は切らずに全身を出し、下辺を揃える。画面が低いときは幅ではなく高さに合わせて縮む。
    表情の切り替え用の2枚は同じ位置に重ねる（web/lib/expression.ts） */
 .stage-image {
@@ -400,6 +419,11 @@ body.chat-page {
 
 .stage-image.is-hidden {
   opacity: 0;
+}
+
+/* 目と口の部分画像。フェードさせると、開いた目と閉じた目が重なって見えるので、すぐに切り替える */
+.stage-part {
+  z-index: 2;
 }
 
 /* 前の表情は、次の表情が出きってから消す。画像が透過なので、残すと差分や輪郭が透けて見える */

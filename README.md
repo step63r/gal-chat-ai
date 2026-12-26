@@ -207,6 +207,7 @@ $env:REDTEAM_MODE = 'live'; npm run redteam; Remove-Item Env:REDTEAM_MODE
 | [docs/design/m9-launch.md](docs/design/m9-launch.md) | 公開前のチェック（法務・規約の「要確認」一覧） |
 | [docs/design/m9c-credit-expiry.md](docs/design/m9c-credit-expiry.md) | クレジットの有効期限 |
 | [docs/design/m10-expressions.md](docs/design/m10-expressions.md) | 返答に合わせた表情の差し替え |
+| [docs/design/m14-face-motion.md](docs/design/m14-face-motion.md) | 立ち絵の目パチ・口パク・呼吸 |
 | [docs/launch-runbook.md](docs/launch-runbook.md) | 公開の手順書（本番の操作は運営者だけが行う） |
 
 ## License

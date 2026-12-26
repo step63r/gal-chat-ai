@@ -29,10 +29,22 @@ let account: { email: string; retention: Retention; history: HistoryStore } | nu
 let sending = false;
 // タッチ端末では、入力欄にフォーカスがあるとキーボードが画面を押し上げ、表情の変化が見えなくなる
 const touchDevice = matchMedia('(pointer: coarse)');
-const expression = createExpressionView(byId<HTMLImageElement>('stage-first'), byId<HTMLImageElement>('stage-second'));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const expression = createExpressionView({
+  first: byId<HTMLImageElement>('stage-first'),
+  second: byId<HTMLImageElement>('stage-second'),
+  eyes: byId<HTMLImageElement>('stage-eyes'),
+  mouth: byId<HTMLImageElement>('stage-mouth'),
+  preload: (src) => {
+    new Image().src = src;
+  },
+});
+
+const syncMotion = () => expression.setMotionEnabled(!reducedMotion.matches && document.visibilityState === 'visible');
 
 // 直近の返答の表情にする（再読み込みのあと、送信に失敗したあと、会話を消したあと）
 const showLastEmotion = () => {
+  expression.stopSpeaking();
   // 保存した値は書き換えられる可能性があるので、一覧にあるものだけを使う
   const last = account?.history.load().at(-1)?.emotion;
   void expression.show(isEmotion(last) ? last : DEFAULT_EMOTION);
@@ -204,6 +216,7 @@ const send = async () => {
       onEmotion: (emotion) => void expression.show(emotion),
       onDelta: (text) => {
         received += text;
+        expression.speak(text.length);
         replyBody.textContent = received;
         replyLi.classList.remove('pending');
         scrollToBottom();
@@ -333,6 +346,9 @@ const start = async () => {
   keepInput.disabled = false;
 };
 
+reducedMotion.addEventListener('change', syncMotion);
+document.addEventListener('visibilitychange', syncMotion);
+syncMotion();
 startBackdrop(byId('backdrop'));
 setupMenu();
 updateCounter();
