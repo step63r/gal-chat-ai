@@ -250,7 +250,7 @@ X や広告に載せる URL には、流入元の目印を付ける（docs/desig
 | Zenn の記事 | `https://gal-chat.jp/?utm_source=zenn&utm_campaign=dev-story` |
 | Google 広告 | `https://gal-chat.jp/?utm_source=google_ads&utm_campaign=search-test` |
 
-- `utm_source` は `x`、`google_ads`、`zenn`、`qiita`、`pixiv` のどれか（足すときは `src/config/attribution.ts`）。ほかの値は `other` になる
+- `utm_source` は `x`、`google_ads`、`zenn`、`qiita`、`pixiv`、`tiktok`、`youtube` のどれか（足すときは `src/config/attribution.ts`）。ほかの値は `other` になる
 - `utm_campaign` は英小文字・数字・`_`・`-` の32文字まで。メールアドレスなどの個人情報を入れない
 
 流入元ごとの、登録・初回の会話・購入の人数と、購入の金額（管理者を除く。返金は差し引いていない）：

@@ -1,7 +1,7 @@
 // 流入元の記録（docs/design/m17-attribution.md）。サーバと画面の両方から読むので、Workers の API は使わない
 
 /** utm_source として受け付ける値。URL に紛れた個人情報や表記の揺れを保存しないよう、一覧にないものは other にまとめる */
-export const ATTRIBUTION_SOURCES = ['x', 'google_ads', 'zenn', 'qiita', 'pixiv'] as const;
+export const ATTRIBUTION_SOURCES = ['x', 'google_ads', 'zenn', 'qiita', 'pixiv', 'tiktok', 'youtube'] as const;
 
 export type AttributionSource = (typeof ATTRIBUTION_SOURCES)[number] | 'other';
 
