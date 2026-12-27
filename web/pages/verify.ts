@@ -23,10 +23,10 @@ if (!token) {
           // 配布されなかった理由（同じ回線からの登録数など）は、悪用の手がかりになるので細かく出さない
           status.textContent =
             'アカウントを作成しました。お使いの環境では、無料クレジットの配布条件を満たさなかったため、今回は配布されていません。';
-          status.after(link('/', 'トップへ進む'));
+          status.after(link('/chat', '会話へ進む'));
           return;
         }
-        location.replace('/');
+        location.replace('/chat');
         return;
       }
       status.textContent =

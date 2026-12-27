@@ -209,6 +209,7 @@ $env:REDTEAM_MODE = 'live'; npm run redteam; Remove-Item Env:REDTEAM_MODE
 | [docs/design/m10-expressions.md](docs/design/m10-expressions.md) | 返答に合わせた表情の差し替え |
 | [docs/design/m14-face-motion.md](docs/design/m14-face-motion.md) | 立ち絵の目パチ・口パク・呼吸 |
 | [docs/design/m15-characters.md](docs/design/m15-characters.md) | 役割の違う3人のキャラクター |
+| [docs/design/m16-landing-page.md](docs/design/m16-landing-page.md) | トップの紹介ページ（LP） |
 | [docs/launch-runbook.md](docs/launch-runbook.md) | 公開の手順書（本番の操作は運営者だけが行う） |
 
 ## License

@@ -40,7 +40,7 @@ const stageFirst = byId<HTMLImageElement>('stage-first');
 if (chosen) {
   saveCharacter(chosen);
   // URL に相手を残して、再読み込みしてもタブごとの相手が変わらないようにする
-  window.history.replaceState(null, '', `/?character=${chosen}`);
+  window.history.replaceState(null, '', `/chat?character=${chosen}`);
   stageFirst.alt = stageAlt(character);
   stageFirst.src = `${character.mediaPath}/${DEFAULT_EMOTION}.webp`;
   byId('character-name').textContent = character.name;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import chatHtml from '../public/chat.html?raw';
 import indexHtml from '../public/index.html?raw';
 import loginHtml from '../public/login.html?raw';
 import wrangler from '../wrangler.jsonc?raw';
@@ -14,6 +15,7 @@ const content = (html: string, key: string) =>
 describe('SNS のリンクカード', () => {
   it.each([
     ['index.html', indexHtml],
+    ['chat.html', chatHtml],
     ['login.html', loginHtml],
   ])('%s が、本番の URL の絶対指定でカードを出す', (_, html) => {
     expect(origin).toBeDefined();

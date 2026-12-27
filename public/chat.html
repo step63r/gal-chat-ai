@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>GAL Chat AI</title>
+  <meta name="description" content="明るいギャルのAIコンパニオンに、日常の悩みも雑談も相談できるチャットサービス。">
+  <!-- SNS のリンクカード。クローラは JS を実行せず、URL は絶対指定が要るので、本番のドメインを直接書く -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GAL Chat AI">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:url" content="https://gal-chat.jp/">
+  <meta property="og:title" content="GAL Chat AI">
+  <meta property="og:description" content="明るいギャルのAIコンパニオンに、日常の悩みも雑談も相談できるチャットサービス。">
+  <meta property="og:image" content="https://gal-chat.jp/ogp.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="AI コンパニオン Mio、Natsuna、Kaori の顔のイラストと、GAL Chat AI のロゴ">
+  <meta name="twitter:card" content="summary_large_image">
+  <script src="/js/chat.js" defer></script>
+</head>
+<body class="chat-page">
+  <header class="app-header">
+    <a href="/chat" class="app-title">GAL Chat AI</a>
+    <span id="character-name" class="app-character"></span>
+    <button id="menu-button" type="button" class="icon-button" aria-label="メニューを開く" aria-expanded="false" aria-controls="menu">
+      <span class="hamburger" aria-hidden="true"></span>
+    </button>
+  </header>
+
+  <div id="menu-overlay" class="menu-overlay"></div>
+  <nav id="menu" class="menu" aria-label="メニュー" inert>
+    <div class="menu-head">
+      <span class="menu-heading">メニュー</span>
+      <button id="menu-close" type="button" class="icon-button" aria-label="メニューを閉じる">
+        <span class="close-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <p id="balance" class="menu-balance" role="status">残高：…</p>
+    <ul class="menu-list">
+      <li><a href="/characters" class="menu-item">話す相手を変える</a></li>
+      <li><a href="/billing/" class="menu-item">クレジットを追加</a></li>
+      <li><a href="/settings" class="menu-item">設定</a></li>
+      <li><a href="/support" class="menu-item">相談窓口</a></li>
+    </ul>
+    <div class="menu-history">
+      <label class="menu-check"><input id="keep-history" type="checkbox" aria-describedby="keep-hint">この端末に会話を残す</label>
+      <p id="keep-hint" class="muted">共用の端末ではオフにしてください。この端末を使える人は、内容を読める可能性があります。ブラウザの設定などで消えることがあります。</p>
+      <p id="keep-status" class="muted" role="status"></p>
+      <button id="clear-history" type="button" class="secondary">会話を消す</button>
+    </div>
+    <p class="menu-note">この会話の相手は AI です。<span id="history-note">会話は、このタブを閉じるかログアウトすると消えます。</span></p>
+    <ul class="menu-legal">
+      <li><a href="/terms">利用規約</a></li>
+      <li><a href="/privacy">プライバシーポリシー</a></li>
+      <li><a href="/legal">特定商取引法に基づく表記</a></li>
+    </ul>
+    <div class="menu-foot">
+      <button id="logout" type="button" class="menu-logout">ログアウト</button>
+    </div>
+  </nav>
+
+  <!-- 背景（web/lib/backdrop.ts）。飾りなので読み上げない。2枚とも最初に読み込んで、切り替えで待たないようにする -->
+  <div id="backdrop" class="backdrop" aria-hidden="true">
+    <img class="backdrop-image backdrop-day" src="/media/background/room_daytime.webp" alt="" decoding="async">
+    <img class="backdrop-image backdrop-night" src="/media/background/room_night.webp" alt="" decoding="async">
+  </div>
+
+  <main class="stage">
+    <!-- 呼吸の動きは、立ち絵と目・口がずれないように、この要素ごと動かす -->
+    <div class="stage-figure">
+      <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする。
+           src と alt は、話す相手が決まってから入れる（別のキャラが一瞬映らないように。空の alt なら壊れた画像も出ない） -->
+      <img id="stage-first" class="stage-image is-front" width="832" height="1216" alt="" decoding="async">
+      <!-- 表情を切り替えるときに重ねる層。読み上げは1枚目の alt だけにする -->
+      <img id="stage-second" class="stage-image is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
+      <!-- 目パチと口パクで重ねる、目と口だけの画像（web/lib/expression.ts） -->
+      <img id="stage-mouth" class="stage-image stage-part is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
+      <img id="stage-eyes" class="stage-image stage-part is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
+    </div>
+  </main>
+
+  <ol id="messages" class="messages" aria-live="polite" aria-label="会話"></ol>
+
+  <button id="messages-toggle" type="button" class="messages-toggle" aria-label="会話を折りたたむ" aria-expanded="true" aria-controls="messages">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="m6 9 6 6 6-6"/>
+    </svg>
+  </button>
+
+  <form id="chat-form" class="composer">
+    <label for="message" class="visually-hidden">メッセージ</label>
+    <textarea id="message" rows="2" maxlength="1000" placeholder="AI に話しかける（Ctrl + Enter で送信）" required></textarea>
+    <div class="composer-side">
+      <button id="send" type="submit" class="send-button" aria-label="送信" title="送信">
+        <svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3.5 4.5 21 12 3.5 19.5 6.5 12zM6.5 12H21"/>
+        </svg>
+      </button>
+      <span id="counter" class="counter">0 / 1000</span>
+    </div>
+  </form>
+</body>
+</html>

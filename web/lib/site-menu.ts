@@ -3,7 +3,7 @@ import { accountKeyFor, createRetention } from './history-storage';
 import { setupMenu } from './menu';
 
 // 会話画面以外のページのメニュー。ページごとの HTML に同じ内容を書き写さないよう、ここで組み立てる。
-// 会話画面は、履歴の操作があり、JS が動かなくてもプライバシーポリシーへのリンクが残るように、index.html に直接書いてある
+// 会話画面は、履歴の操作があり、JS が動かなくてもプライバシーポリシーへのリンクが残るように、chat.html に直接書いてある
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -95,7 +95,7 @@ export const mountSiteMenu = () => {
   login.hidden = true;
   const list = el('ul', 'menu-list');
   list.append(
-    listItem('/', '会話する', 'menu-item'),
+    listItem('/chat', '会話する', 'menu-item'),
     listItem('/billing/', 'クレジットを追加', 'menu-item'),
     settings,
     listItem('/support', '相談窓口', 'menu-item'),
@@ -126,6 +126,8 @@ export const mountSiteMenu = () => {
         login.hidden = false;
         return;
       }
+      // トップの登録ボタンを「会話をつづける」に替える（app.css）。同じ問い合わせを2回しないよう、ここで印を付ける
+      document.documentElement.classList.add('signed-in');
       balance.textContent = `残高：${me.balance} クレジット`;
       balance.hidden = false;
       settings.hidden = false;

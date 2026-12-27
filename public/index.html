@@ -2,107 +2,153 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <title>GAL Chat AI</title>
-  <meta name="description" content="明るいギャルのAIコンパニオンに、日常の悩みも雑談も相談できるチャットサービス。">
+  <title>GAL Chat AI | 悩みも雑談も話せる、ギャルのAIチャット</title>
+  <meta name="description" content="性格の違う3人のギャルのAIと、日常の悩みも雑談も話せるチャットサービス。18歳以上の方が対象です。">
   <!-- SNS のリンクカード。クローラは JS を実行せず、URL は絶対指定が要るので、本番のドメインを直接書く -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GAL Chat AI">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:url" content="https://gal-chat.jp/">
   <meta property="og:title" content="GAL Chat AI">
-  <meta property="og:description" content="明るいギャルのAIコンパニオンに、日常の悩みも雑談も相談できるチャットサービス。">
+  <meta property="og:description" content="性格の違う3人のギャルのAIと、日常の悩みも雑談も話せるチャットサービス。18歳以上の方が対象です。">
   <meta property="og:image" content="https://gal-chat.jp/ogp.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="AI コンパニオン Mio、Natsuna、Kaori の顔のイラストと、GAL Chat AI のロゴ">
   <meta name="twitter:card" content="summary_large_image">
-  <script src="/js/chat.js" defer></script>
+  <script src="/js/menu.js" defer></script>
 </head>
-<body class="chat-page">
+<body>
   <header class="app-header">
     <a href="/" class="app-title">GAL Chat AI</a>
-    <span id="character-name" class="app-character"></span>
-    <button id="menu-button" type="button" class="icon-button" aria-label="メニューを開く" aria-expanded="false" aria-controls="menu">
-      <span class="hamburger" aria-hidden="true"></span>
-    </button>
   </header>
 
-  <div id="menu-overlay" class="menu-overlay"></div>
-  <nav id="menu" class="menu" aria-label="メニュー" inert>
-    <div class="menu-head">
-      <span class="menu-heading">メニュー</span>
-      <button id="menu-close" type="button" class="icon-button" aria-label="メニューを閉じる">
-        <span class="close-icon" aria-hidden="true"></span>
-      </button>
-    </div>
-    <p id="balance" class="menu-balance" role="status">残高：…</p>
-    <ul class="menu-list">
-      <li><a href="/characters" class="menu-item">話す相手を変える</a></li>
-      <li><a href="/billing/" class="menu-item">クレジットを追加</a></li>
-      <li><a href="/settings" class="menu-item">設定</a></li>
-      <li><a href="/support" class="menu-item">相談窓口</a></li>
-    </ul>
-    <div class="menu-history">
-      <label class="menu-check"><input id="keep-history" type="checkbox" aria-describedby="keep-hint">この端末に会話を残す</label>
-      <p id="keep-hint" class="muted">共用の端末ではオフにしてください。この端末を使える人は、内容を読める可能性があります。ブラウザの設定などで消えることがあります。</p>
-      <p id="keep-status" class="muted" role="status"></p>
-      <button id="clear-history" type="button" class="secondary">会話を消す</button>
-    </div>
-    <p class="menu-note">この会話の相手は AI です。<span id="history-note">会話は、このタブを閉じるかログアウトすると消えます。</span></p>
-    <ul class="menu-legal">
-      <li><a href="/terms">利用規約</a></li>
-      <li><a href="/privacy">プライバシーポリシー</a></li>
-      <li><a href="/legal">特定商取引法に基づく表記</a></li>
-    </ul>
-    <div class="menu-foot">
-      <button id="logout" type="button" class="menu-logout">ログアウト</button>
-    </div>
-  </nav>
+  <!-- 料金・無償配布・有効期限・キャラの名前と説明は、設定ファイルと同じ値にする（test/landing.test.ts で照合している） -->
+  <main class="landing">
+    <section class="lp-hero">
+      <div class="lp-faces" aria-hidden="true">
+        <span class="lp-face lp-face-downer"><img src="/media/characters/downer/gentle.webp" width="832" height="1216" alt=""></span>
+        <span class="lp-face lp-face-anego"><img src="/media/characters/anego/happy.webp" width="832" height="1216" alt=""></span>
+        <span class="lp-face lp-face-honne"><img src="/media/characters/honne/happy.webp" width="832" height="1216" alt=""></span>
+      </div>
+      <h1>悩みも雑談も、<br>ギャルのAIに話してみない？</h1>
+      <p>仕事のグチも、なんとなくのモヤモヤも。<br>性格の違う3人から、話す相手を選べます。</p>
+      <!-- ログイン中かどうかは web/lib/site-menu.ts が判定する。JS が動かなくても登録のボタンは出す -->
+      <p class="lp-cta signed-out-only"><a href="/login" class="button-link">無料で話してみる</a></p>
+      <p class="lp-cta signed-in-only"><a href="/chat" class="button-link">会話をつづける</a></p>
+      <p class="muted">会話の相手はAIです。18歳以上の方が利用できます。</p>
+    </section>
 
-  <!-- 背景（web/lib/backdrop.ts）。飾りなので読み上げない。2枚とも最初に読み込んで、切り替えで待たないようにする -->
-  <div id="backdrop" class="backdrop" aria-hidden="true">
-    <img class="backdrop-image backdrop-day" src="/media/background/room_daytime.webp" alt="" decoding="async">
-    <img class="backdrop-image backdrop-night" src="/media/background/room_night.webp" alt="" decoding="async">
-  </div>
+    <section>
+      <h2>話せるのは、この3人</h2>
+      <ul class="lp-list">
+        <li class="lp-card">
+          <span class="lp-face lp-face-anego" aria-hidden="true"><img src="/media/characters/anego/happy.webp" width="832" height="1216" alt="" loading="lazy"></span>
+          <div>
+            <h3>Natsuna <span class="lp-role">一緒に考える</span></h3>
+            <p>明るくて面倒見のいい姉御肌で、悩みも雑談も一緒に考えてくれるギャル。</p>
+          </div>
+        </li>
+        <li class="lp-card">
+          <span class="lp-face lp-face-downer" aria-hidden="true"><img src="/media/characters/downer/gentle.webp" width="832" height="1216" alt="" loading="lazy"></span>
+          <div>
+            <h3>Mio <span class="lp-role">ただ聞く</span></h3>
+            <p>テンションは低めだけど面倒見がよく、急かさず静かに話を聞いてくれるギャル。</p>
+          </div>
+        </li>
+        <li class="lp-card">
+          <span class="lp-face lp-face-honne" aria-hidden="true"><img src="/media/characters/honne/happy.webp" width="832" height="1216" alt="" loading="lazy"></span>
+          <div>
+            <h3>Kaori <span class="lp-role">背中を押す</span></h3>
+            <p>思ったことをはっきり言う毒舌だけど、本音で背中を押してくれるギャル。</p>
+          </div>
+        </li>
+      </ul>
+    </section>
 
-  <main class="stage">
-    <!-- 呼吸の動きは、立ち絵と目・口がずれないように、この要素ごと動かす -->
-    <div class="stage-figure">
-      <!-- 大きさを先に指定して、画像の読み込み中にレイアウトがずれないようにする。
-           src と alt は、話す相手が決まってから入れる（別のキャラが一瞬映らないように。空の alt なら壊れた画像も出ない） -->
-      <img id="stage-first" class="stage-image is-front" width="832" height="1216" alt="" decoding="async">
-      <!-- 表情を切り替えるときに重ねる層。読み上げは1枚目の alt だけにする -->
-      <img id="stage-second" class="stage-image is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
-      <!-- 目パチと口パクで重ねる、目と口だけの画像（web/lib/expression.ts） -->
-      <img id="stage-mouth" class="stage-image stage-part is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
-      <img id="stage-eyes" class="stage-image stage-part is-hidden" width="832" height="1216" alt="" aria-hidden="true" decoding="async">
-    </div>
+    <section>
+      <h2>こんな感じで話せます</h2>
+      <p class="muted">会話の例です。実際の返答は、AIがその都度作るので毎回変わります。</p>
+      <div class="lp-talk">
+        <h3>Natsunaと</h3>
+        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>資格の勉強、三日で止まっちゃった</p>
+        <p class="msg msg-assistant"><span class="visually-hidden">Natsuna（AI）：</span>いや、三日やったのは普通にえらいっしょ！ゼロの人よりだいぶ先いってるって。今日はテキスト1ページだけ開いて、そこで終わりにしよ。物足りないくらいが続くと思うんだよね〜</p>
+      </div>
+      <div class="lp-talk">
+        <h3>Mioと</h3>
+        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>今日はなんか、疲れた</p>
+        <p class="msg msg-assistant"><span class="visually-hidden">Mio（AI）：</span>ん…おつかれ。何があったか、話しても話さなくてもいいよ。</p>
+      </div>
+      <div class="lp-talk">
+        <h3>Kaoriと</h3>
+        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>美容院の予約、ずっと先延ばしにしてる</p>
+        <p class="msg msg-assistant"><span class="visually-hidden">Kaori（AI）：</span>はい、今すぐ予約な。迷ってる時間のほうが長いって。日にちだけ決めちゃいな、髪型は当日でなんとかなる。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>安心して使うために</h2>
+      <ul>
+        <li><strong>会話の本文は、運営者のサーバに保存しません。</strong>返答を作るために、AIの事業者（Anthropic）へ送ります。くわしくは<a href="/privacy">プライバシーポリシー</a>をご覧ください。</li>
+        <li><strong>自動で課金されることはありません。</strong>月額制ではなく、必要なときだけ自分で追加します。</li>
+        <li><strong>全年齢向けの内容です。</strong>性的な会話は扱いません。</li>
+        <li><strong>専門家の代わりにはなりません。</strong>つらいときや深刻な困りごとは、<a href="/support">公的な相談窓口</a>も頼ってください。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>料金</h2>
+      <p>1往復（メッセージを送って返答が届くまで）で、1クレジットを使います。</p>
+      <dl class="lp-price">
+        <div>
+          <dt>はじめての登録</dt>
+          <dd><strong>10クレジット 無料</strong></dd>
+        </div>
+        <div>
+          <dt>追加するとき</dt>
+          <dd><strong>200クレジット 500円</strong>（税込）</dd>
+        </div>
+      </dl>
+      <p class="muted">無料のクレジットは、ご利用の環境によって配布されない場合があります。クレジットの有効期限は、付与または購入した日の6か月後の同じ日付の前日まで（日本時間）です。お支払いなどの条件は、<a href="/legal">特定商取引法に基づく表記</a>をご覧ください。</p>
+    </section>
+
+    <section>
+      <h2>よくある質問</h2>
+      <details class="lp-faq">
+        <summary>人が返事をしているのですか？</summary>
+        <p>いいえ。3人ともAIのキャラクターで、返答はAIが作っています。間違えることもあります。</p>
+      </details>
+      <details class="lp-faq">
+        <summary>登録に必要なものは？</summary>
+        <p>メールアドレスだけです。届いたリンクを開くとログインできます。パスワードやクレジットカードの登録は要りません。</p>
+      </details>
+      <details class="lp-faq">
+        <summary>アプリのインストールは必要ですか？</summary>
+        <p>必要ありません。スマートフォンでもパソコンでも、ブラウザで使えます。</p>
+      </details>
+      <details class="lp-faq">
+        <summary>途中で話す相手を変えられますか？</summary>
+        <p>いつでも変えられます。会話は、相手ごとに分かれます。</p>
+      </details>
+    </section>
+
+    <section class="lp-closing">
+      <h2>気が向いたら、話しにきてください</h2>
+      <p class="lp-cta signed-out-only"><a href="/login" class="button-link">無料で話してみる</a></p>
+      <p class="lp-cta signed-in-only"><a href="/chat" class="button-link">会話をつづける</a></p>
+    </section>
   </main>
 
-  <ol id="messages" class="messages" aria-live="polite" aria-label="会話"></ol>
-
-  <button id="messages-toggle" type="button" class="messages-toggle" aria-label="会話を折りたたむ" aria-expanded="true" aria-controls="messages">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-      <path d="m6 9 6 6 6-6"/>
-    </svg>
-  </button>
-
-  <form id="chat-form" class="composer">
-    <label for="message" class="visually-hidden">メッセージ</label>
-    <textarea id="message" rows="2" maxlength="1000" placeholder="AI に話しかける（Ctrl + Enter で送信）" required></textarea>
-    <div class="composer-side">
-      <button id="send" type="submit" class="send-button" aria-label="送信" title="送信">
-        <svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-          <path d="M3.5 4.5 21 12 3.5 19.5 6.5 12zM6.5 12H21"/>
-        </svg>
-      </button>
-      <span id="counter" class="counter">0 / 1000</span>
-    </div>
-  </form>
+  <footer class="legal-links">
+    <a href="/support">相談窓口</a>
+    <a href="/terms">利用規約</a>
+    <a href="/privacy">プライバシーポリシー</a>
+    <a href="/legal">特定商取引法に基づく表記</a>
+  </footer>
 </body>
 </html>

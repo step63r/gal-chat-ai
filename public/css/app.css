@@ -172,7 +172,7 @@ textarea:focus {
   transform: rotate(-45deg);
 }
 
-/* 右からスライドするメニュー（会話画面は index.html、ほかのページは web/lib/site-menu.ts） */
+/* 右からスライドするメニュー（会話画面は chat.html、ほかのページは web/lib/site-menu.ts） */
 .menu-overlay {
   position: fixed;
   inset: 0;
@@ -833,4 +833,171 @@ body.chat-page {
 
 .table-scroll {
   overflow-x: auto;
+}
+
+/* トップの紹介ページ */
+.signed-in-only,
+.signed-in .signed-out-only {
+  display: none;
+}
+
+.signed-in .signed-in-only {
+  display: block;
+}
+
+.landing section {
+  margin-bottom: 2.5rem;
+}
+
+.landing h2 {
+  font-size: 1.25rem;
+}
+
+.landing h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lp-hero,
+.lp-closing {
+  text-align: center;
+}
+
+.lp-hero h1 {
+  margin: 1rem 0 0.5rem;
+  font-size: clamp(1.35rem, 6vw, 2rem);
+  line-height: 1.4;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 0.75rem 2rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.lp-faces {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+/* 全身の立ち絵から、顔のまわりだけを丸く見せる。体型や露出を強調しないため（docs/design/m16-landing-page.md 4章） */
+.lp-face {
+  position: relative;
+  flex: none;
+  width: 5rem;
+  height: 5rem;
+  overflow: hidden;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #ffd6e8;
+}
+
+.lp-faces .lp-face {
+  width: min(28vw, 9rem);
+  height: min(28vw, 9rem);
+}
+
+/* 位置は、元の画像（幅 832px）で切り出す正方形の左上と1辺から計算した割合 */
+.lp-face img {
+  position: absolute;
+  height: auto;
+}
+
+.lp-face-anego img {
+  width: 244.7%;
+  left: -86.8%;
+  top: -7.4%;
+}
+
+.lp-face-downer img {
+  width: 231.1%;
+  left: -76.4%;
+  top: -2.8%;
+}
+
+.lp-face-honne img {
+  width: 208%;
+  left: -61.3%;
+  top: -7.5%;
+}
+
+.lp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.lp-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.lp-card p {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+}
+
+.lp-role {
+  margin-left: 0.5rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.lp-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.lp-talk .msg {
+  margin: 0;
+}
+
+.lp-price {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+
+.lp-price > div {
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.lp-price dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.lp-price dd {
+  margin: 0;
+}
+
+.lp-faq {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.lp-faq summary {
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.lp-faq p {
+  margin: 0.5rem 0 0;
 }

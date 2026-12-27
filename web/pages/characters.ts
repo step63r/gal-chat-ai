@@ -30,7 +30,7 @@ for (const id of CHARACTER_IDS) {
 
   const card = document.createElement('a');
   card.className = 'character-card';
-  card.href = `/?character=${id}`;
+  card.href = `/chat?character=${id}`;
   card.append(image, text);
   if (id === last) {
     card.setAttribute('aria-current', 'true');

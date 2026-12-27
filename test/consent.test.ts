@@ -6,6 +6,7 @@ import { legalConfig } from '../src/config/legal';
 import { sha256Hex } from '../src/lib/crypto';
 import { providerFromEnv } from '../src/llm';
 import billingHtml from '../public/billing/index.html?raw';
+import chatHtml from '../public/chat.html?raw';
 import indexHtml from '../public/index.html?raw';
 import loginHtml from '../public/login.html?raw';
 import privacyHtml from '../public/privacy.html?raw';
@@ -131,7 +132,8 @@ describe('法務のページと同意の画面', () => {
   });
 
   it.each([
-    ['会話画面のメニュー', indexHtml],
+    ['トップ', indexHtml],
+    ['会話画面のメニュー', chatHtml],
     ['ログイン画面', loginHtml],
     ['購入画面', billingHtml],
   ])('%s から3つの法務のページに1回の操作で行ける', (_, html) => {
