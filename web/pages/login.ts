@@ -1,4 +1,5 @@
 import { legalConfig } from '../../src/config/legal';
+import { readAttribution } from '../lib/attribution';
 import { byId, postJson } from '../lib/dom';
 
 interface TurnstileApi {
@@ -102,6 +103,7 @@ form.addEventListener('submit', async (ev) => {
       turnstileToken,
       ageConfirmed: ageInput.checked,
       termsVersion: legalConfig.termsVersion,
+      attribution: readAttribution(),
     });
     const error = res.ok ? null : await errorCode(res);
     // 登録済みかどうかで応答を変えない仕様なので、成功時の文言も一つにする

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { parseAttribution } from '../config/attribution';
 import { legalConfig } from '../config/legal';
 import { expireLotsForUser, listUsableLots } from '../credits/expiry';
 import { getBalance } from '../credits/ledger';
@@ -97,7 +98,14 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
       return c.json({ error: 'turnstile_failed' }, 403);
     }
 
-    const issued = await issueLoginToken(c.env.DB, email, await ipHash(ipKey, ip), Date.now(), legalConfig.termsVersion);
+    const issued = await issueLoginToken(
+      c.env.DB,
+      email,
+      await ipHash(ipKey, ip),
+      Date.now(),
+      legalConfig.termsVersion,
+      parseAttribution(body?.attribution),
+    );
     if (!issued.ok && issued.reason === 'ip_limited') {
       console.warn(JSON.stringify({ event: 'login_link_ip_limited' }));
       return c.json({ error: 'rate_limited' }, 429);
@@ -141,6 +149,7 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
       await ipHash(ipKey, clientIp(c.req.raw)),
       now,
       { termsVersion: consumed.termsVersion },
+      consumed.attribution,
     );
     if (created && !granted) console.warn(JSON.stringify({ event: 'signup_grant_withheld', userId: user.id }));
     if (user.status !== 'active') return c.json({ error: 'account_suspended' }, 403);

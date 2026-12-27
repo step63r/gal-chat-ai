@@ -47,7 +47,7 @@ npx wrangler d1 create gal-chat-ai-production --location apac
 - 表示された `database_id` を、`wrangler.jsonc` の `env.production.d1_databases[0].database_id`（今は `REPLACE-ME`）に入れる。
 - プライバシーポリシー 4章の「データベースの保存場所」の `【要確認】` は、この結果をもとに書く。
 
-マイグレーションを適用する（0001〜0006）。
+マイグレーションを適用する（未適用のものがすべて適用される）。
 
 ```powershell
 npx wrangler d1 migrations list DB --remote --env production
@@ -148,7 +148,14 @@ npx wrangler secret list --env production                        # 名前だけ�
 
    `LLM_PROVIDER` が `anthropic`、`MAILER` が `ses`、`APP_ORIGIN` が本番のドメインであること。
 
-4. デプロイする。
+4. 未適用のマイグレーションがあれば、**デプロイの前に**適用する（コードが先だと、足りない列を使うところでエラーになる。例：0008 が未適用だとログインできない）。
+
+   ```powershell
+   npx wrangler d1 migrations list DB --remote --env production
+   npx wrangler d1 migrations apply DB --remote --env production
+   ```
+
+5. デプロイする。
 
    ```powershell
    npx wrangler deploy --env production
@@ -231,6 +238,28 @@ npx wrangler d1 execute DB --remote --env production --command "UPDATE credit_ba
 ```powershell
 npx wrangler d1 execute DB --remote --env production --command "SELECT b.user_id, b.balance, (SELECT SUM(delta) FROM credit_ledger l WHERE l.user_id = b.user_id) AS ledger, (SELECT SUM(remaining) FROM credit_lots t WHERE t.user_id = b.user_id) AS lots FROM credit_balances b WHERE b.user_id = '<ユーザ ID>'"
 ```
+
+### 8.1 流入元の集計
+
+X や広告に載せる URL には、流入元の目印を付ける（docs/design/m17-attribution.md）。
+
+| 場所 | URL の例 |
+|---|---|
+| X のプロフィール | `https://gal-chat.jp/?utm_source=x&utm_campaign=profile` |
+| X の固定ポスト | `https://gal-chat.jp/?utm_source=x&utm_campaign=pinned` |
+| Zenn の記事 | `https://gal-chat.jp/?utm_source=zenn&utm_campaign=dev-story` |
+| Google 広告 | `https://gal-chat.jp/?utm_source=google_ads&utm_campaign=search-test` |
+
+- `utm_source` は `x`、`google_ads`、`zenn`、`qiita`、`pixiv` のどれか（足すときは `src/config/attribution.ts`）。ほかの値は `other` になる
+- `utm_campaign` は英小文字・数字・`_`・`-` の32文字まで。メールアドレスなどの個人情報を入れない
+
+流入元ごとの、登録・初回の会話・購入の人数と、購入の金額（管理者を除く。返金は差し引いていない）：
+
+```powershell
+npx wrangler d1 execute DB --remote --env production --command "SELECT COALESCE(u.signup_source, '(不明)') AS source, COALESCE(u.signup_campaign, '-') AS campaign, COUNT(*) AS signups, SUM(EXISTS (SELECT 1 FROM chat_requests r WHERE r.user_id = u.id AND r.status = 'completed')) AS chatted, SUM(EXISTS (SELECT 1 FROM checkout_sessions s WHERE s.user_id = u.id AND s.status = 'paid')) AS buyers, SUM((SELECT COALESCE(SUM(s.amount), 0) FROM checkout_sessions s WHERE s.user_id = u.id AND s.status = 'paid')) AS revenue_yen FROM users u WHERE u.role <> 'admin' GROUP BY 1, 2 ORDER BY signups DESC"
+```
+
+「(不明)」には、目印のないリンクからの登録と、この機能より前の登録が含まれる。
 
 ---
 

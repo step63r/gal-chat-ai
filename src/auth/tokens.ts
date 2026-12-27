@@ -1,4 +1,5 @@
 import { authConfig } from '../config/auth';
+import { type Attribution, parseAttribution } from '../config/attribution';
 import { randomToken, sha256Hex } from '../lib/crypto';
 
 export type IssueResult = { ok: true; token: string } | { ok: false; reason: 'ip_limited' | 'email_limited' };
@@ -14,14 +15,15 @@ export const issueLoginToken = async (
   now: number,
   /** 画面で同意した規約の版。18歳以上の確認とあわせて、呼び出し側で検証済みのもの */
   termsVersion: string,
+  attribution: Attribution,
 ): Promise<IssueResult> => {
   const token = randomToken();
   const byEmail = authConfig.loginLinkLimit;
   const byIp = authConfig.loginLinkIpLimit;
   const res = await db
     .prepare(
-      `INSERT INTO login_tokens (token_hash, email, expires_at, created_at, ip_hash, terms_version)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?10
+      `INSERT INTO login_tokens (token_hash, email, expires_at, created_at, ip_hash, terms_version, source, campaign)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?10, ?11, ?12
         WHERE (SELECT COUNT(*) FROM login_tokens WHERE email = ?2 AND created_at > ?6) < ?7
           AND (SELECT COUNT(*) FROM login_tokens WHERE ip_hash = ?5 AND created_at > ?8) < ?9`,
     )
@@ -36,6 +38,8 @@ export const issueLoginToken = async (
       now - byIp.windowMs,
       byIp.max,
       termsVersion,
+      attribution.source,
+      attribution.campaign,
     )
     .run();
   if (res.meta.changes === 1) return { ok: true, token };
@@ -52,10 +56,12 @@ export interface ConsumedToken {
   email: string;
   /** 発行時に同意した規約の版 */
   termsVersion: string;
+  /** 発行時に受け取った流入元 */
+  attribution: Attribution;
 }
 
 /**
- * トークンを消費して、メールアドレスと同意した規約の版を返す。未使用・期限内でなければ null。
+ * トークンを消費して、メールアドレス・同意した規約の版・流入元を返す。未使用・期限内でなければ null。
  * 1つの文で消費するので二重使用できない。同意の記録がないトークンは使えない
  */
 export const consumeLoginToken = async (db: D1Database, token: string, now: number): Promise<ConsumedToken | null> => {
@@ -63,9 +69,9 @@ export const consumeLoginToken = async (db: D1Database, token: string, now: numb
     .prepare(
       `UPDATE login_tokens SET used_at = ?1
         WHERE token_hash = ?2 AND used_at IS NULL AND expires_at > ?1 AND terms_version IS NOT NULL
-        RETURNING email, terms_version AS termsVersion`,
+        RETURNING email, terms_version AS termsVersion, source, campaign`,
     )
     .bind(now, await sha256Hex(token))
-    .first<ConsumedToken>();
-  return row ?? null;
+    .first<{ email: string; termsVersion: string; source: string | null; campaign: string | null }>();
+  return row && { email: row.email, termsVersion: row.termsVersion, attribution: parseAttribution(row) };
 };

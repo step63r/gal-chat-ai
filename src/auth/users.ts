@@ -1,3 +1,4 @@
+import { type Attribution, NO_ATTRIBUTION } from '../config/attribution';
 import { authConfig } from '../config/auth';
 import { creditConfig } from '../config/credits';
 import { expiresAtFor } from '../credits/expiry';
@@ -40,6 +41,7 @@ export interface FindOrCreateResult {
  * 別名（+タグや Gmail のドット違い）や、退会後の再登録では2回目を配らない。
  * 同じ IP から24時間に配布できるアカウント数にも上限がある。超えた場合もアカウントは作る。
  * 規約への同意と年齢の確認は、新しいユーザなら作成と同じ batch で、既存のユーザなら更新で記録する。
+ * 流入元は登録のきっかけなので、新しいユーザにだけ記録する。
  */
 export const findOrCreateUser = async (
   db: D1Database,
@@ -47,6 +49,7 @@ export const findOrCreateUser = async (
   ipHash: string,
   now: number,
   consent: Consent,
+  attribution: Attribution = NO_ATTRIBUTION,
 ): Promise<FindOrCreateResult> => {
   const existing = await findByEmail(db, email);
   if (existing) {
@@ -62,10 +65,11 @@ export const findOrCreateUser = async (
     results = await db.batch([
       db
         .prepare(
-          `INSERT INTO users (id, email, created_at, terms_version, terms_agreed_at, age_confirmed_at)
-           VALUES (?1, ?2, ?3, ?4, ?3, ?3)`,
+          `INSERT INTO users (id, email, created_at, terms_version, terms_agreed_at, age_confirmed_at,
+                              signup_source, signup_campaign)
+           VALUES (?1, ?2, ?3, ?4, ?3, ?3, ?5, ?6)`,
         )
-        .bind(id, email, now, consent.termsVersion),
+        .bind(id, email, now, consent.termsVersion, attribution.source, attribution.campaign),
       db
         .prepare(`INSERT INTO auth_identities (provider, subject, user_id, created_at) VALUES ('email', ?, ?, ?)`)
         .bind(email, id, now),
