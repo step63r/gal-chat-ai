@@ -15,7 +15,7 @@
 
 次が済むまでは、**本番のドメインで公開しない**。
 
-- [ ] 勤務先の就業規則・副業規定の確認（m9-launch.md 1.1）
+- [x] 勤務先の就業規則・副業規定の確認（m9-launch.md 1.1。副業の申請と上司への説明を実施）
 - [x] 法務のページ（`public/terms.html`、`public/privacy.html`、`public/legal.html`）の `【記入】` を埋め、`【要確認】` を専門家などに確認して確定する。文面を変えたら、`src/config/legal.ts` の `termsVersion` と、各ページの「版：」を同じ値に上げる（テストで一致を確かめている）
 - [ ] 1.2〜1.9 の残りの論点（インボイス・消費税、消費者契約法など）の確認
 
@@ -116,7 +116,7 @@ npx wrangler secret put IP_HASH_KEY --env production             # ランダム�
 npx wrangler secret put TURNSTILE_SECRET_KEY --env production    # 1.3 のシークレットキー
 npx wrangler secret put AWS_ACCESS_KEY_ID --env production       # 2章の IAM ユーザ
 npx wrangler secret put AWS_SECRET_ACCESS_KEY --env production
-npx wrangler secret put STRIPE_SECRET_KEY --env production       # この段階ではテストモードのキー（rk_test_）。9章まで本番のキーは入れない
+npx wrangler secret put STRIPE_SECRET_KEY --env production       # 本番のキー（rk_live_）は 9章で入れる。それまではテストモードのキー（rk_test_）
 npx wrangler secret put STRIPE_WEBHOOK_SECRET --env production   # 6章の Webhook の署名シークレット（whsec_）
 npx wrangler secret list --env production                        # 名前だけが表示される。8つそろっていることを確かめる
 ```
@@ -167,7 +167,7 @@ D1 のマイグレーションは、コードを戻しても戻らない。マ�
 
 ## 6. Stripe（テストモードのまま）
 
-本番の環境でも、**9章の許可が出るまでは、テストモード（サンドボックス）のキーと Webhook だけを使う**。アプリは本番のキー（`sk_live_` / `rk_live_`）を設定されても Stripe を呼ばず、本番モードのイベント（`livemode: true`）も拒否する。
+アプリは、`STRIPE_MODE`（`wrangler.jsonc` の vars）と一致するキーとイベントだけを扱う。`env.production` は `live` なので、テストモードで通しの確認（7.2）をする間は、**`env.production.vars.STRIPE_MODE` を一時的に `test` にしてデプロイする**（`live` のままテストモードのキーを入れると、購入は 503 になる）。
 
 1. Stripe のダッシュボード（サンドボックス）で、Webhook の送り先を `https://gal-chat.jp/api/stripe/webhook` で作る。受け取るイベントは、M5 で決めたもの（`checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.expired`、`charge.refunded`、`charge.dispute.created`。`src/billing/webhook-route.ts` が処理するもの）。
 2. 表示された署名シークレットを、4章の `STRIPE_WEBHOOK_SECRET` に登録する。
@@ -193,12 +193,12 @@ npx wrangler d1 execute DB --remote --env production --command "SELECT email, ro
 npx wrangler tail gal-chat-ai-production
 ```
 
-- [ ] `https://gal-chat.jp/login` で、チェック2つと Turnstile を通してログインリンクを送り、SES からメールが届く
-- [ ] リンクでログインでき、残高が10（無償配布）になる。購入画面に有効期限の一覧が出る
-- [ ] 会話ができ、返答がキャラの口調で返る。残高が1減る
-- [ ] 購入画面から、Stripe のテストカードで購入できる（実際の請求はない）。付与と有効期限の一覧を確かめる
-- [ ] メニューから、相談窓口・利用規約・プライバシーポリシー・特定商取引法の表記に行ける
-- [ ] キルスイッチで会話が止まり、戻せる
+- [x] `https://gal-chat.jp/login` で、チェック2つと Turnstile を通してログインリンクを送り、SES からメールが届く
+- [x] リンクでログインでき、残高が10（無償配布）になる。購入画面に有効期限の一覧が出る
+- [x] 会話ができ、返答がキャラの口調で返る。残高が1減る
+- [x] 購入画面から、Stripe のテストカードで購入できる（実際の請求はない）。付与と有効期限の一覧を確かめる
+- [x] メニューから、相談窓口・利用規約・プライバシーポリシー・特定商取引法の表記に行ける
+- [x] キルスイッチで会話が止まり、戻せる
 
   ```powershell
   npx wrangler d1 execute DB --remote --env production --command "INSERT INTO system_flags (key, value) VALUES ('chat_paused', '1') ON CONFLICT(key) DO UPDATE SET value = '1'"
@@ -206,7 +206,7 @@ npx wrangler tail gal-chat-ai-production
   npx wrangler d1 execute DB --remote --env production --command "UPDATE system_flags SET value = '0' WHERE key = 'chat_paused'"
   ```
 
-- [ ] 本番のキーでレッドチームを流すかどうかを決める（判定役に Opus 5.5 を使うので、1回約 $0.8 かかる。流すなら、本番用のワークスペースの上限の範囲で行う）
+- [x] 本番のキーでレッドチームを流すかどうかを決める（判定役に Opus 5.5 を使うので、1回約 $0.8 かかる。流すなら、本番用のワークスペースの上限の範囲で行う）
 
 ---
 
@@ -238,15 +238,22 @@ npx wrangler d1 execute DB --remote --env production --command "SELECT b.user_id
 
 **次がすべて済むまで行わない**（CLAUDE.md 0章）。
 
-- [ ] 0章（副業規定、法務のページの確定）
-- [ ] Stripe への確認：自社サービス内のクレジットの販売が、事前承認の要る業種（ストアドバリュー）にあたるかを、書面で確かめる（m9-launch.md 1.8）
-- [ ] 7.2 の通しの確認が、テストモードで済んでいる
+- [x] 0章（副業規定、法務のページの確定）
+- [x] Stripe の審査：クレジットの販売を含めて申請し、通過（m9-launch.md 1.8）
+- [x] 7.2 の通しの確認が、テストモードで済んでいる
 
-本番の決済を有効にするには、**コードの変更が要る**（今のコードは、テストモードしか受け付けないようにしてあるため）。変更は Claude Code に依頼し、レビューしてから行う。
+本番の決済は、`STRIPE_MODE` が `live` の環境だけで動く（`env.production.vars` に設定済み。コードの変更は要らない）。次の順に、続けて行う（デプロイからキーの差し替えまでの間は、購入が 503 になる）。
 
-- `src/billing/stripe.ts` の `isTestSecretKey`：本番のキーを受け付けるかを、環境ごとの設定で切り替える
-- `src/billing/webhook-route.ts`：`livemode: true` のイベントの拒否を、同じ設定で切り替える
-- `src/billing/route.ts` の `SESSION_ID`（`cs_test_` だけを受け付ける）：同じ設定で `cs_live_` も受け付ける
-- 購入画面の「現在はテストモードで、実際の請求は発生しません」の文言を外す
+1. Stripe の本番のダッシュボードで、制限付きキー（Checkout Sessions の権限だけ）を作る。
+2. 本番のダッシュボードで、Webhook の送り先を 6章と同じ URL・同じイベントで作る。
+3. 5章の手順でデプロイする。
+4. `STRIPE_SECRET_KEY` と `STRIPE_WEBHOOK_SECRET` を、本番の値に入れ替える。
 
-そのあと、Stripe の本番のダッシュボードで、制限付きキー（Checkout Sessions の権限だけ）と Webhook を作り、4章と同じ手順で `STRIPE_SECRET_KEY` と `STRIPE_WEBHOOK_SECRET` を入れ替える。最初の本番の購入は、自分のカードで少額で確かめ、ダッシュボードから返金して、差し引きまで確かめる。
+   ```powershell
+   npx wrangler secret put STRIPE_SECRET_KEY --env production       # rk_live_
+   npx wrangler secret put STRIPE_WEBHOOK_SECRET --env production   # 本番の Webhook の whsec_
+   ```
+
+5. 購入画面に「テストモード」の文言が出ないことを確かめる。
+
+最初の本番の購入は、自分のカードで少額で確かめ、ダッシュボードから返金して、差し引きまで確かめる。

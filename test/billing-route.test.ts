@@ -94,6 +94,29 @@ describe('GET /api/billing/packs', () => {
   });
 });
 
+describe('本番モード（STRIPE_MODE=live）', () => {
+  const liveEnv = { ...testEnv, STRIPE_MODE: 'live' };
+
+  it('packs は live: true を返す（画面のテストモードの表示を消す）', async () => {
+    const { app } = setup();
+    const res = await app.request('/api/billing/packs', {}, liveEnv);
+    expect(await res.json()).toMatchObject({ live: true });
+  });
+
+  it('confirm は cs_test_ を 400 にし、cs_live_ は形式の検査を通す', async () => {
+    const { app } = setup();
+    const cookie = await loginCookie(await createTestUser());
+    const confirm = (sessionId: string) =>
+      app.request(
+        '/api/billing/confirm',
+        { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie }, body: JSON.stringify({ sessionId }) },
+        liveEnv,
+      );
+    expect((await confirm('cs_test_abc')).status).toBe(400);
+    expect((await confirm('cs_live_abc')).status).toBe(404);
+  });
+});
+
 describe('POST /api/billing/checkout', () => {
   it('決済画面の URL を返し、Stripe にはサーバの設定の金額と、requestId の冪等キーを渡す', async () => {
     const { app, fake } = setup();

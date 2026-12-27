@@ -69,7 +69,8 @@ const buy = async (packId: string, button: HTMLButtonElement) => {
 
 const main = async () => {
   const loggedIn = await loadBalance();
-  const { packs } = (await (await fetch('/api/billing/packs')).json()) as { packs: Pack[] };
+  const { packs, live } = (await (await fetch('/api/billing/packs')).json()) as { packs: Pack[]; live?: boolean };
+  byId('test-mode').hidden = live === true;
   for (const p of packs) {
     const li = document.createElement('li');
     const button = document.createElement('button');

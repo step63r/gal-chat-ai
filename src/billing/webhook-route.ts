@@ -1,7 +1,14 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { fulfillCheckout, markExpired, revokeForDispute, revokeForRefund } from './fulfillment';
-import { isTestSecretKey, isWebhookSecret, type StripeEnv, toSessionInfo, verifyWebhook } from './stripe';
+import {
+  isSecretKeyFor,
+  isWebhookSecret,
+  type StripeEnv,
+  stripeMode,
+  toSessionInfo,
+  verifyWebhook,
+} from './stripe';
 
 export type WebhookEnv = StripeEnv & { DB: D1Database };
 
@@ -72,8 +79,9 @@ export const createStripeWebhookRoute = () => {
     bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: 'body_too_large' }, 413) }),
     async (c) => {
       const secret = c.env.STRIPE_WEBHOOK_SECRET;
-      // 本番キーが設定されている環境では、イベントも処理しない（テストモード以外は動かさない）
-      if (!isWebhookSecret(secret) || !isTestSecretKey(c.env.STRIPE_SECRET_KEY)) {
+      const mode = stripeMode(c.env);
+      // キーがモードと違う環境は設定の誤りなので、イベントも処理しない
+      if (!isWebhookSecret(secret) || !isSecretKeyFor(c.env.STRIPE_SECRET_KEY, mode)) {
         console.error(JSON.stringify({ event: 'stripe_config_error' }));
         return c.json({ error: 'unavailable' }, 503);
       }
@@ -82,9 +90,9 @@ export const createStripeWebhookRoute = () => {
       const raw = await c.req.text();
       const event = await verifyWebhook(raw, c.req.header('stripe-signature') ?? '', secret);
       if (!event) return c.json({ error: 'invalid_signature' }, 400);
-      if (event.livemode) {
-        // テスト環境に本番のイベントが紛れ込んだ場合の安全装置
-        console.error(JSON.stringify({ event: 'stripe_livemode_rejected', eventId: event.id }));
+      if (event.livemode !== (mode === 'live')) {
+        // テストと本番のイベントが取り違えられた場合の安全装置（テストカードの決済で本番の付与をしない）
+        console.error(JSON.stringify({ event: 'stripe_livemode_rejected', eventId: event.id, mode }));
         return c.json({ error: 'livemode_not_allowed' }, 400);
       }
 

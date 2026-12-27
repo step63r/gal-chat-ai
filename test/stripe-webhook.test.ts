@@ -115,6 +115,43 @@ describe('POST /api/stripe/webhook：設定', () => {
   });
 });
 
+describe('POST /api/stripe/webhook：本番モード（STRIPE_MODE=live）', () => {
+  const liveEnv = { ...stripeEnv, STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'rk_live_dummy0123456789' };
+  const liveEvent = (c: Awaited<ReturnType<typeof openCheckout>>) =>
+    makeEvent('checkout.session.completed', sessionObject(c), { livemode: true });
+
+  it('本番のイベントで付与する。2回届いても1回', async () => {
+    const c = await openCheckout();
+    const ev = liveEvent(c);
+    expect((await postWebhook(app, ev, { e: liveEnv })).status).toBe(200);
+    expect((await postWebhook(app, ev, { e: liveEnv })).status).toBe(200);
+    await expectBalance(c.user, 200);
+  });
+
+  it('テストモードのイベントは 400 で、付与も記録もしない', async () => {
+    const c = await openCheckout();
+    const ev = completed(c);
+    expect((await postWebhook(app, ev, { e: liveEnv })).status).toBe(400);
+    await expectBalance(c.user, 0);
+    expect(await eventCount(ev.id)).toBe(0);
+  });
+
+  it('テストモードのキーでは 503 で、付与しない', async () => {
+    const c = await openCheckout();
+    const res = await postWebhook(app, liveEvent(c), { e: { ...liveEnv, STRIPE_SECRET_KEY: 'sk_test_dummy0123456789' } });
+    expect(res.status).toBe(503);
+    await expectBalance(c.user, 0);
+  });
+
+  it('ゲートウェイは本番のキーだけで作る。"live" 以外の値はテストモードになる', () => {
+    expect(gatewayFromEnv({ STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'rk_live_abc' })).not.toBeNull();
+    expect(gatewayFromEnv({ STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'sk_test_abc' })).toBeNull();
+    for (const STRIPE_MODE of ['LIVE', 'live ', '']) {
+      expect(gatewayFromEnv({ STRIPE_MODE, STRIPE_SECRET_KEY: 'sk_live_abc' })).toBeNull();
+    }
+  });
+});
+
 describe('POST /api/stripe/webhook：冪等性と照合', () => {
   it('同じイベントを2回送っても、付与は1回', async () => {
     const c = await openCheckout();

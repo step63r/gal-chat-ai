@@ -5,7 +5,7 @@ import { expireLotsForUser } from '../credits/expiry';
 import { getBalance } from '../credits/ledger';
 import { attachStripeSession, createPendingCheckout } from './checkouts';
 import { fulfillCheckout } from './fulfillment';
-import type { StripeEnv, StripeGateway } from './stripe';
+import { type StripeEnv, type StripeGateway, stripeMode } from './stripe';
 
 export type BillingEnv = StripeEnv & { DB: D1Database; APP_ORIGIN?: string };
 
@@ -14,8 +14,11 @@ export interface BillingRouteDeps {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// テストモードのセッション ID だけを受け付ける（本番のセッションはこの環境では扱わない）
-const SESSION_ID = /^cs_test_[A-Za-z0-9]{1,200}$/;
+// 設定したモードのセッション ID だけを受け付ける
+const SESSION_ID = {
+  test: /^cs_test_[A-Za-z0-9]{1,200}$/,
+  live: /^cs_live_[A-Za-z0-9]{1,200}$/,
+} as const;
 // Stripe が返す決済画面の URL。これ以外の URL にユーザを送らない
 const CHECKOUT_URL_PREFIX = 'https://checkout.stripe.com/';
 
@@ -40,6 +43,8 @@ export const createBillingRoute = (deps: BillingRouteDeps) => {
         amount: p.amount,
         currency: p.currency,
       })),
+      // 画面の「実際の請求は発生しません」の表示は、これがないときだけ出す
+      ...(stripeMode(c.env) === 'live' ? { live: true } : {}),
     }),
   );
 
@@ -116,7 +121,7 @@ export const createBillingRoute = (deps: BillingRouteDeps) => {
   route.post('/confirm', requireUser, async (c) => {
     const user = c.var.user as NonNullable<typeof c.var.user>;
     const body = await readJson(c.req.raw);
-    const sessionId = typeof body?.sessionId === 'string' && SESSION_ID.test(body.sessionId) ? body.sessionId : null;
+    const sessionId = typeof body?.sessionId === 'string' && SESSION_ID[stripeMode(c.env)].test(body.sessionId) ? body.sessionId : null;
     if (!sessionId) return c.json({ error: 'invalid_session_id' }, 400);
 
     // ログイン中のユーザが作ったセッションだけを扱う（他人のセッション ID では何もしない）

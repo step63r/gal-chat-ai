@@ -22,7 +22,7 @@
 | API | Hono |
 | 画面 | TypeScript と静的な HTML（esbuild でビルド） |
 | LLM | Claude API（`claude-haiku-5-5`）。ローカルの既定はモック |
-| 決済 | Stripe Checkout と Webhook（テストモードのみ） |
+| 決済 | Stripe Checkout と Webhook（本番の決済は本番環境だけ。開発はテストモード） |
 | メール | ローカルはログ出力、本番は Amazon SES |
 | テスト | Vitest（Cloudflare の Vitest プラグイン） |
 
@@ -45,7 +45,7 @@ flowchart LR
         d1[("D1")]
     end
 
-    subgraph stripe["Stripe（テストモードのみ）"]
+    subgraph stripe["Stripe"]
         stripeapi["API / Webhook"]
         checkout["Checkout<br/>決済画面"]
     end
@@ -145,7 +145,7 @@ ANTHROPIC_API_KEY=<開発用の API キー>
 
 ### Stripe の購入を試す（任意・テストモード）
 
-1. Stripe のテストモード（サンドボックス）のキーを `.dev.vars` の `STRIPE_SECRET_KEY` に入れます。`sk_live_` / `rk_live_` のキーを入れると、アプリは Stripe を呼ばずに 503 を返します。
+1. Stripe のテストモード（サンドボックス）のキーを `.dev.vars` の `STRIPE_SECRET_KEY` に入れます。ローカルは `STRIPE_MODE=test` なので、`sk_live_` / `rk_live_` のキーを入れると、アプリは Stripe を呼ばずに 503 を返します。
 2. 別のターミナルで Stripe CLI を動かし、表示された `whsec_...` を `STRIPE_WEBHOOK_SECRET` に入れます。
 
    ```powershell

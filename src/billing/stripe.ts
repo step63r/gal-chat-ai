@@ -9,7 +9,13 @@ import type { CreditPack } from '../config/billing';
 export interface StripeEnv {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** "live" のときだけ本番の決済。それ以外（未設定・打ち間違いを含む）はテストモード */
+  STRIPE_MODE?: string;
 }
+
+export type StripeMode = 'test' | 'live';
+
+export const stripeMode = (env: StripeEnv): StripeMode => (env.STRIPE_MODE === 'live' ? 'live' : 'test');
 
 /** 付与の判断に使うセッションの情報。Stripe のオブジェクトから必要な値だけを取り出したもの */
 export interface CheckoutSessionInfo {
@@ -41,10 +47,13 @@ export interface StripeGateway {
 }
 
 /**
- * テストモードのキーだけを受け付ける（CLAUDE.md：本番キーはユーザの明示的な許可まで使わない）。
- * 本番キー（sk_live_ / rk_live_）を誤って設定しても、Stripe を呼ばずに止まる。
+ * 設定したモードのキーだけを受け付ける。モードをキーの接頭辞から推定しないのは、
+ * 本番キー（sk_live_ / rk_live_）を誤って設定しただけで課金が始まらないようにするため。
  */
-export const isTestSecretKey = (key: string | undefined): key is string => !!key && /^(sk|rk)_test_\w+$/.test(key);
+export const isSecretKeyFor = (key: string | undefined, mode: StripeMode): key is string =>
+  !!key && new RegExp(`^(sk|rk)_${mode}_\\w+$`).test(key);
+
+export const isTestSecretKey = (key: string | undefined): key is string => isSecretKeyFor(key, 'test');
 
 export const isWebhookSecret = (secret: string | undefined): secret is string =>
   !!secret && /^whsec_\w+$/.test(secret);
@@ -119,9 +128,9 @@ export const createStripeGateway = (secretKey: string): StripeGateway => {
   };
 };
 
-/** キーが不正（未設定・本番キー）なら null。呼び出し側で 503 にする */
+/** キーが不正（未設定・モードと違う）なら null。呼び出し側で 503 にする */
 export const gatewayFromEnv = (env: StripeEnv): StripeGateway | null =>
-  isTestSecretKey(env.STRIPE_SECRET_KEY) ? createStripeGateway(env.STRIPE_SECRET_KEY) : null;
+  isSecretKeyFor(env.STRIPE_SECRET_KEY, stripeMode(env)) ? createStripeGateway(env.STRIPE_SECRET_KEY) : null;
 
 export interface VerifiedEvent {
   id: string;
