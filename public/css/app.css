@@ -729,6 +729,11 @@ body.chat-page {
   width: 100%;
 }
 
+/* textContent で入れた改行を、そのまま表示する */
+.multiline {
+  white-space: pre-line;
+}
+
 /* ログインの同意のチェック */
 .consent {
   margin: 0.75rem 0;

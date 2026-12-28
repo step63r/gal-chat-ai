@@ -108,7 +108,10 @@ form.addEventListener('submit', async (ev) => {
     const error = res.ok ? null : await errorCode(res);
     // 登録済みかどうかで応答を変えない仕様なので、成功時の文言も一つにする
     status.textContent = res.ok
-      ? 'メールを確認してください。届いたリンクは15分間有効です。'
+      ? [
+          'メールを送りました。届いたリンクは15分間有効です。',
+          '数分たっても届かないときは、迷惑メールフォルダも確認してください。差出人は no-reply@gal-chat.jp です。Outlook・Hotmail では、迷惑メールに入ることがあります。',
+        ].join('\n')
       : error === 'consent_required'
         ? '利用規約が更新されました。ページを再読み込みして、内容を確認してください。'
         : res.status === 400

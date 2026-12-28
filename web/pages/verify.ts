@@ -5,8 +5,6 @@ import { byId, link, postJson } from '../lib/dom';
 const button = byId<HTMLButtonElement>('verify');
 const status = byId('status');
 const token = new URLSearchParams(location.hash.slice(1)).get('token');
-// 画面の共有やブラウザ履歴からトークンが漏れないよう、読んだらすぐ URL から消す
-history.replaceState(null, '', location.pathname);
 
 if (!token) {
   status.textContent = 'リンクが正しくありません。もう一度ログインからやり直してください。';
@@ -14,6 +12,9 @@ if (!token) {
   button.disabled = false;
   button.addEventListener('click', async () => {
     button.disabled = true;
+    // 画面の共有やブラウザ履歴に残さないよう URL から消す。押す前に消すと、再読み込みや
+    // アプリ内ブラウザから「ブラウザで開く」をしたときにトークンが失われる
+    history.replaceState(null, '', location.pathname);
     status.textContent = '確認中…';
     try {
       const res = await postJson('/api/auth/verify', { token });

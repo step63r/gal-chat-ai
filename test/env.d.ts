@@ -17,5 +17,6 @@ declare global {
   // vite の機能（テストのビルドは vite が行う）。vite/client の型をまるごと入れると DOM の型まで混ざるので、使う分だけ書く
   interface ImportMeta {
     glob(pattern: string, options: { query: '?raw'; import: 'default'; eager: true }): Record<string, string>;
+    glob(pattern: string): Record<string, () => Promise<unknown>>;
   }
 }
