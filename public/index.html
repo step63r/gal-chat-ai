@@ -22,6 +22,7 @@
   <meta property="og:image:alt" content="AI コンパニオン Mio、Natsuna、Kaori の顔のイラストと、GAL Chat AI のロゴ">
   <meta name="twitter:card" content="summary_large_image">
   <script src="/js/menu.js" defer></script>
+  <script src="/js/landing.js" defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -42,6 +43,56 @@
       <p class="lp-cta signed-out-only"><a href="/login" class="button-link">無料で話してみる</a></p>
       <p class="lp-cta signed-in-only"><a href="/chat" class="button-link">会話をつづける</a></p>
       <p class="muted">会話の相手はAIです。18歳以上の方が利用できます。</p>
+    </section>
+
+    <!-- JS が動くときは、web/pages/landing.ts が下の会話の例をこの体験に置き換える。文面は src/config/demo.ts -->
+    <section id="demo" class="lp-demo" hidden>
+      <h2>見本の会話をためしてみる</h2>
+      <p class="muted">用意した見本の会話です。話す相手を選んで、言ってみることを押してください。</p>
+      <div class="lp-picks" role="group" aria-label="話す相手">
+        <button type="button" id="demo-pick-anego" class="lp-pick" aria-pressed="true">
+          <span class="lp-face lp-face-anego" aria-hidden="true"><img src="/media/characters/anego/happy.webp" width="832" height="1216" alt="" loading="lazy"></span>
+          <span>Natsuna</span>
+        </button>
+        <button type="button" id="demo-pick-downer" class="lp-pick" aria-pressed="false">
+          <span class="lp-face lp-face-downer" aria-hidden="true"><img src="/media/characters/downer/gentle.webp" width="832" height="1216" alt="" loading="lazy"></span>
+          <span>Mio</span>
+        </button>
+        <button type="button" id="demo-pick-honne" class="lp-pick" aria-pressed="false">
+          <span class="lp-face lp-face-honne" aria-hidden="true"><img src="/media/characters/honne/happy.webp" width="832" height="1216" alt="" loading="lazy"></span>
+          <span>Kaori</span>
+        </button>
+      </div>
+      <span id="demo-face" class="lp-face lp-face-anego" aria-hidden="true"><img id="demo-face-image" src="/media/characters/anego/happy.webp" width="832" height="1216" alt="" loading="lazy"></span>
+      <div id="demo-log" class="lp-talk" aria-live="polite"></div>
+      <div id="demo-choices" class="lp-choices" role="group" aria-label="言ってみる"></div>
+      <div id="demo-end" class="lp-demo-end" hidden>
+        <div class="signed-out-only">
+          <p>ここまでは、用意した見本の会話です。登録すると、あなたの言葉に、AI がその場で返事をします。</p>
+          <p class="lp-cta"><a id="demo-signup" href="/login" class="button-link">Natsunaと無料で話してみる</a></p>
+        </div>
+        <p class="lp-cta signed-in-only"><a href="/chat" class="button-link">会話をつづける</a></p>
+      </div>
+    </section>
+
+    <section id="demo-static">
+      <h2>こんな感じで話せます</h2>
+      <p class="muted">会話の例です。実際の返答は、AIがその都度作るので毎回変わります。</p>
+      <div class="lp-talk">
+        <h3>Natsunaと</h3>
+        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>資格の勉強、三日で止まっちゃった</p>
+        <p class="msg msg-assistant"><span class="visually-hidden">Natsuna（AI）：</span>いや、三日やったのは普通にえらいっしょ！ゼロの人よりだいぶ先いってるって。今日はテキスト1ページだけ開いて、そこで終わりにしよ。物足りないくらいが続くと思うんだよね〜</p>
+      </div>
+      <div class="lp-talk">
+        <h3>Mioと</h3>
+        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>今日はなんか、疲れた</p>
+        <p class="msg msg-assistant"><span class="visually-hidden">Mio（AI）：</span>ん…おつかれ。何があったか、話しても話さなくてもいいよ。</p>
+      </div>
+      <div class="lp-talk">
+        <h3>Kaoriと</h3>
+        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>美容院の予約、ずっと先延ばしにしてる</p>
+        <p class="msg msg-assistant"><span class="visually-hidden">Kaori（AI）：</span>はい、今すぐ予約な。迷ってる時間のほうが長いって。日にちだけ決めちゃいな、髪型は当日でなんとかなる。</p>
+      </div>
     </section>
 
     <section>
@@ -69,26 +120,6 @@
           </div>
         </li>
       </ul>
-    </section>
-
-    <section>
-      <h2>こんな感じで話せます</h2>
-      <p class="muted">会話の例です。実際の返答は、AIがその都度作るので毎回変わります。</p>
-      <div class="lp-talk">
-        <h3>Natsunaと</h3>
-        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>資格の勉強、三日で止まっちゃった</p>
-        <p class="msg msg-assistant"><span class="visually-hidden">Natsuna（AI）：</span>いや、三日やったのは普通にえらいっしょ！ゼロの人よりだいぶ先いってるって。今日はテキスト1ページだけ開いて、そこで終わりにしよ。物足りないくらいが続くと思うんだよね〜</p>
-      </div>
-      <div class="lp-talk">
-        <h3>Mioと</h3>
-        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>今日はなんか、疲れた</p>
-        <p class="msg msg-assistant"><span class="visually-hidden">Mio（AI）：</span>ん…おつかれ。何があったか、話しても話さなくてもいいよ。</p>
-      </div>
-      <div class="lp-talk">
-        <h3>Kaoriと</h3>
-        <p class="msg msg-user"><span class="visually-hidden">あなた：</span>美容院の予約、ずっと先延ばしにしてる</p>
-        <p class="msg msg-assistant"><span class="visually-hidden">Kaori（AI）：</span>はい、今すぐ予約な。迷ってる時間のほうが長いって。日にちだけ決めちゃいな、髪型は当日でなんとかなる。</p>
-      </div>
     </section>
 
     <section>

@@ -6,6 +6,7 @@ import { type BillingEnv, type BillingRouteDeps, createBillingRoute } from './bi
 import { gatewayFromEnv } from './billing/stripe';
 import { type WebhookEnv, createStripeWebhookRoute } from './billing/webhook-route';
 import { type ChatEnv, type ChatRouteDeps, createChatRoute } from './chat/route';
+import { createFunnelRoute } from './funnel/route';
 import { requestGuard } from './lib/request-guard';
 import { securityHeaders } from './lib/security-headers';
 import { apiSecurityHeaders } from './config/security';
@@ -39,6 +40,7 @@ export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   app.route('/api', createAuthRoute({ verifyTurnstile: deps.verifyTurnstile ?? verifyTurnstile }));
   app.route('/api/chat', createChatRoute(deps));
   app.route('/api/settings', createSettingsRoute());
+  app.route('/api/funnel', createFunnelRoute());
   app.route('/api/stripe', createStripeWebhookRoute());
   app.route('/api/billing', createBillingRoute({ getStripe: deps.getStripe ?? gatewayFromEnv }));
 

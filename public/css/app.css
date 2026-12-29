@@ -996,6 +996,70 @@ body.chat-page {
   margin: 0;
 }
 
+/* 紹介ページの見本の会話 */
+.lp-demo {
+  text-align: center;
+}
+
+.lp-picks {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.lp-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border-color: var(--line);
+  color: var(--fg);
+}
+
+.lp-pick[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.lp-pick .lp-face {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+#demo-face {
+  display: inline-block;
+  width: 8rem;
+  height: 8rem;
+}
+
+.lp-demo .lp-talk {
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+
+.lp-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-demo .msg,
+  .lp-demo-end {
+    animation: lp-fade-in 0.3s ease;
+  }
+}
+
+@keyframes lp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .lp-price {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

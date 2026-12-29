@@ -1,6 +1,7 @@
 import { legalConfig } from '../../src/config/legal';
 import { readAttribution } from '../lib/attribution';
 import { byId, postJson } from '../lib/dom';
+import { sendFunnel } from '../lib/funnel';
 
 interface TurnstileApi {
   render(
@@ -34,6 +35,8 @@ const button = form.querySelector('button[type="submit"]') as HTMLButtonElement;
 
 let widgetId: string | null = null;
 let turnstileToken: string | null = null;
+
+sendFunnel('login_view');
 
 // 送れるのは、Turnstile を通り、2つのチェックが両方入っているときだけ（サーバ側でも確かめる）
 const updateButton = () => {

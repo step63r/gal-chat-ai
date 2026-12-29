@@ -3,6 +3,7 @@ import { parseAttribution } from '../config/attribution';
 import { legalConfig } from '../config/legal';
 import { expireLotsForUser, listUsableLots } from '../credits/expiry';
 import { getBalance } from '../credits/ledger';
+import { recordFunnel } from '../funnel/record';
 import { UNKNOWN_IP, clientIp, ipHash, isUsableIpHashKey } from '../lib/ip';
 import { isDisposableEmail, parseEmail } from './email';
 import { type MailerEnv, mailerFromEnv } from './mailer';
@@ -98,13 +99,14 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
       return c.json({ error: 'turnstile_failed' }, 403);
     }
 
+    const attribution = parseAttribution(body?.attribution);
     const issued = await issueLoginToken(
       c.env.DB,
       email,
       await ipHash(ipKey, ip),
       Date.now(),
       legalConfig.termsVersion,
-      parseAttribution(body?.attribution),
+      attribution,
     );
     if (!issued.ok && issued.reason === 'ip_limited') {
       console.warn(JSON.stringify({ event: 'login_link_ip_limited' }));
@@ -122,6 +124,7 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
         console.error(JSON.stringify({ event: 'mail_send_failed', mailer: mailer.name }));
         return c.json({ error: 'unavailable' }, 503);
       }
+      await recordFunnel(c.env.DB, 'link_requested', attribution.source, Date.now());
     }
     return c.json({ ok: true });
   });
@@ -155,6 +158,7 @@ export const createAuthRoute = (deps: AuthRouteDeps) => {
     if (user.status !== 'active') return c.json({ error: 'account_suspended' }, 403);
 
     setSessionCookie(c, await createSession(c.env.DB, user.id, now));
+    await recordFunnel(c.env.DB, 'link_opened', consumed.attribution.source, now);
     return c.json({ ok: true, created, granted });
   });
 
