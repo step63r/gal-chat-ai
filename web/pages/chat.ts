@@ -169,6 +169,8 @@ const refreshBalance = async () => {
 
 const updateCounter = () => {
   counter.textContent = `${input.value.length} / ${chatLimits.maxInputChars}`;
+  // 上限が近いときだけ出す。場所は空けたままにして、送信ボタンの位置を動かさない
+  counter.classList.toggle('is-quiet', input.value.length <= chatLimits.maxInputChars * 0.8);
 };
 
 const setSending = (value: boolean) => {

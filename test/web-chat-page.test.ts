@@ -194,6 +194,18 @@ describe('最初のひとこと', () => {
     expect(page.sent).toEqual([]);
   });
 
+  it('文字数は、上限の8割を超えたときだけ見せる', async () => {
+    const page = await openPage();
+    const type = (length: number) => {
+      page.input.value = 'あ'.repeat(length);
+      page.input.fire('input');
+      return page.byId('counter').classList.contains('is-quiet');
+    };
+    expect(type(800)).toBe(true);
+    expect(type(801)).toBe(false);
+    expect(type(0)).toBe(true);
+  });
+
   it('あいさつは履歴に保存せず、API にも送らない。話題の例は1通目で消える', async () => {
     const page = await openPage();
     await page.send('やっほー');

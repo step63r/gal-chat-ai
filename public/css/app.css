@@ -126,6 +126,22 @@ textarea:focus {
   white-space: nowrap;
   font-size: 0.8rem;
   color: var(--muted);
+  padding: 0.5rem 0;
+  text-decoration: none;
+}
+
+/* 押せることが、重ねる前に分かるようにする */
+.app-character::after {
+  content: " ›";
+}
+
+.app-character:empty {
+  display: none;
+}
+
+.app-character:hover,
+.app-character:focus-visible {
+  color: var(--fg);
 }
 
 .icon-button {
@@ -634,6 +650,10 @@ body.chat-page {
   color: var(--muted);
 }
 
+.counter.is-quiet {
+  visibility: hidden;
+}
+
 /* 話す相手を選ぶ画面。狭い画面では縦に並べ、広い画面では3列にする */
 .character-list {
   list-style: none;
@@ -676,6 +696,11 @@ body.chat-page {
 
 .character-name {
   font-weight: bold;
+}
+
+.character-role {
+  color: var(--accent);
+  font-size: 0.85rem;
 }
 
 .character-last {
@@ -965,9 +990,6 @@ body.chat-page {
 }
 
 .lp-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
   padding: 0.75rem;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1009,10 +1031,6 @@ body.chat-page {
 }
 
 .lp-pick {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
   padding: 0.5rem 0.75rem;
   background: transparent;
   border-color: var(--line);
@@ -1022,11 +1040,6 @@ body.chat-page {
 .lp-pick[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--surface-2);
-}
-
-.lp-pick .lp-face {
-  width: 3.5rem;
-  height: 3.5rem;
 }
 
 #demo-face {

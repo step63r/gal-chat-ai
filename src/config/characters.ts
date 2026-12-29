@@ -14,6 +14,8 @@ export const isCharacterId = (v: unknown): v is CharacterId => (CHARACTER_IDS as
 export interface Character {
   /** 実在の人物と紛れないように、英語表記にする */
   name: string;
+  /** 相談での役割。3人の違いがひと目で分かるようにする */
+  role: string;
   /** 容姿ではなく人柄を書く */
   description: string;
   mediaPath: string;
@@ -26,21 +28,24 @@ export interface Character {
 export const characters: Record<CharacterId, Character> = {
   anego: {
     name: 'Natsuna',
-    description: '明るくて面倒見のいい姉御肌で、悩みも雑談も一緒に考えてくれるギャル。',
+    role: '一緒に考える',
+    description: '明るくて面倒見のいい姉御肌のギャル。',
     mediaPath: '/media/characters/anego',
     emotions: EMOTIONS,
     hasFaceParts: true,
   },
   downer: {
     name: 'Mio',
-    description: 'テンションは低めだけど面倒見がよく、急かさず静かに話を聞いてくれるギャル。',
+    role: 'ただ聞く',
+    description: 'テンション低めで、急かさず静かに聞いてくれるギャル。',
     mediaPath: '/media/characters/downer',
     emotions: EMOTIONS,
     hasFaceParts: false,
   },
   honne: {
     name: 'Kaori',
-    description: '思ったことをはっきり言う毒舌だけど、本音で背中を押してくれるギャル。',
+    role: '背中を押す',
+    description: '毒舌だけど、本音で言ってくれるギャル。',
     mediaPath: '/media/characters/honne',
     emotions: EMOTIONS,
     hasFaceParts: false,

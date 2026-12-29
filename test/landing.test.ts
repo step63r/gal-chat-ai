@@ -23,8 +23,8 @@ describe('トップの紹介ページ', () => {
     expect(indexHtml).toContain(`${creditConfig.lotValidityMonths}か月後の同じ日付の前日まで`);
   });
 
-  it.each(CHARACTER_IDS)('%s の名前と説明が、設定と一致する', (id) => {
-    expect(indexHtml).toContain(`<h3>${characters[id].name} `);
+  it.each(CHARACTER_IDS)('%s の名前と役割と説明が、設定と一致する', (id) => {
+    expect(indexHtml).toContain(`<h3>${characters[id].name} <span class="lp-role">${characters[id].role}</span></h3>`);
     expect(indexHtml).toContain(`<p>${characters[id].description}</p>`);
   });
 
