@@ -1,6 +1,6 @@
 import { byId } from '../lib/dom';
 
-// 設定画面（今は呼び名だけ）。使える文字の検証はサーバが行う（src/settings/route.ts）。ここでは長さだけ先に知らせる
+// 設定画面（今は呼び名だけ）。使える文字の検証はサーバが行う（src/settings/route.ts）。ここでは長さだけ入力欄で抑える
 
 interface Settings {
   userName: string | null;
@@ -10,7 +10,6 @@ interface Settings {
 
 const form = byId<HTMLFormElement>('settings-form');
 const input = byId<HTMLInputElement>('user-name');
-const hint = byId('hint');
 const saveButton = byId<HTMLButtonElement>('save');
 const resetButton = byId<HTMLButtonElement>('reset');
 const status = byId('status');
@@ -65,7 +64,6 @@ const main = async () => {
   input.maxLength = settings.maxLength;
   input.placeholder = settings.defaultUserName;
   input.value = settings.userName ?? '';
-  hint.textContent = `${settings.maxLength}文字まで。空のまま保存すると「${settings.defaultUserName}」と呼ばれます。文字・数字・長音（ー）・中黒（・）・間の空白が使えます。`;
   setBusy(false);
 };
 

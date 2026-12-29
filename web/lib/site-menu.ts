@@ -91,7 +91,7 @@ export const mountSiteMenu = () => {
   // ログインの状態が分かるまでは、どちらでも使えるリンクだけを出す
   const settings = listItem('/settings', '設定', 'menu-item');
   settings.hidden = true;
-  const login = listItem('/login', 'ログイン / 登録', 'menu-item');
+  const login = listItem('/login', 'ログインと登録', 'menu-item');
   login.hidden = true;
   const list = el('ul', 'menu-list');
   list.append(

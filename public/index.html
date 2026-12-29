@@ -7,15 +7,15 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <title>GAL Chat AI | 悩みも雑談も話せる、ギャルのAIチャット</title>
-  <meta name="description" content="性格の違う3人のギャルのAIと、日常の悩みも雑談も話せるチャットサービス。18歳以上の方が対象です。">
+  <title>GAL Chat AI | 悩みも雑談も話せる、ギャルの AI チャット</title>
+  <meta name="description" content="性格の違う3人のギャルの AI と、日常の悩みも雑談も話せるチャットサービス。18歳以上の方が対象です。">
   <!-- SNS のリンクカード。クローラは JS を実行せず、URL は絶対指定が要るので、本番のドメインを直接書く -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GAL Chat AI">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:url" content="https://gal-chat.jp/">
   <meta property="og:title" content="GAL Chat AI">
-  <meta property="og:description" content="性格の違う3人のギャルのAIと、日常の悩みも雑談も話せるチャットサービス。18歳以上の方が対象です。">
+  <meta property="og:description" content="性格の違う3人のギャルの AI と、日常の悩みも雑談も話せるチャットサービス。18歳以上の方が対象です。">
   <meta property="og:image" content="https://gal-chat.jp/ogp.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -37,18 +37,18 @@
         <span class="lp-face lp-face-anego"><img src="/media/characters/anego/happy.webp" width="832" height="1216" alt=""></span>
         <span class="lp-face lp-face-honne"><img src="/media/characters/honne/happy.webp" width="832" height="1216" alt=""></span>
       </div>
-      <h1>悩みも雑談も、<br>ギャルのAIに話してみない？</h1>
+      <h1>悩みも雑談も、<br>ギャルの AI に話してみない？</h1>
       <p>仕事のグチも、なんとなくのモヤモヤも。<br>性格の違う3人から、話す相手を選べます。</p>
       <!-- ログイン中かどうかは web/lib/site-menu.ts が判定する。JS が動かなくても登録のボタンは出す -->
       <p class="lp-cta signed-out-only"><a href="/login" class="button-link">無料で話してみる</a></p>
       <p class="lp-cta signed-in-only"><a href="/chat" class="button-link">会話をつづける</a></p>
-      <p class="muted">会話の相手はAIです。18歳以上の方が利用できます。</p>
+      <p class="muted">会話の相手は AI です。18歳以上の方が利用できます。</p>
     </section>
 
     <!-- JS が動くときは、web/pages/landing.ts が下の会話の例をこの体験に置き換える。文面は src/config/demo.ts -->
     <section id="demo" class="lp-demo" hidden>
       <h2>見本の会話をためしてみる</h2>
-      <p class="muted">用意した見本の会話です。話す相手を選んで、言ってみることを押してください。</p>
+      <p class="muted">用意した見本の会話です。</p>
       <div class="lp-picks" role="group" aria-label="話す相手">
         <button type="button" id="demo-pick-anego" class="lp-pick" aria-pressed="true">
           <span class="lp-face lp-face-anego" aria-hidden="true"><img src="/media/characters/anego/happy.webp" width="832" height="1216" alt="" loading="lazy"></span>
@@ -77,7 +77,7 @@
 
     <section id="demo-static">
       <h2>こんな感じで話せます</h2>
-      <p class="muted">会話の例です。実際の返答は、AIがその都度作るので毎回変わります。</p>
+      <p class="muted">会話の例です。実際の返答は、AI がその都度作るので毎回変わります。</p>
       <div class="lp-talk">
         <h3>Natsunaと</h3>
         <p class="msg msg-user"><span class="visually-hidden">あなた：</span>資格の勉強、三日で止まっちゃった</p>
@@ -125,9 +125,9 @@
     <section>
       <h2>安心して使うために</h2>
       <ul>
-        <li><strong>会話の本文は、運営者のサーバに保存しません。</strong>返答を作るために、AIの事業者（Anthropic）へ送ります。くわしくは<a href="/privacy">プライバシーポリシー</a>をご覧ください。</li>
+        <li><strong>会話の本文は、運営者のサーバに保存しません。</strong>返答を作るために、AI の事業者（Anthropic）へ送ります。くわしくは<a href="/privacy">プライバシーポリシー</a>をご覧ください。</li>
         <li><strong>自動で課金されることはありません。</strong>月額制ではなく、必要なときだけ自分で追加します。</li>
-        <li><strong>全年齢向けの内容です。</strong>性的な会話は扱いません。</li>
+        <li><strong>性的な会話は扱いません。</strong></li>
         <li><strong>専門家の代わりにはなりません。</strong>つらいときや深刻な困りごとは、<a href="/support">公的な相談窓口</a>も頼ってください。</li>
       </ul>
     </section>
@@ -152,7 +152,7 @@
       <h2>よくある質問</h2>
       <details class="lp-faq">
         <summary>人が返事をしているのですか？</summary>
-        <p>いいえ。3人ともAIのキャラクターで、返答はAIが作っています。間違えることもあります。</p>
+        <p>いいえ。3人とも AI のキャラクターで、返答は AI が作っています。間違えることもあります。</p>
       </details>
       <details class="lp-faq">
         <summary>登録に必要なものは？</summary>

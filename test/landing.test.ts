@@ -29,7 +29,7 @@ describe('トップの紹介ページ', () => {
   });
 
   it('相手が AI であること、対象年齢、無償配布の条件を書いている', () => {
-    expect(indexHtml).toContain('会話の相手はAIです。18歳以上の方が利用できます。');
+    expect(indexHtml).toContain('会話の相手は AI です。18歳以上の方が利用できます。');
     expect(indexHtml).toContain('配布されない場合があります');
   });
 
