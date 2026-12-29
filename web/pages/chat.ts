@@ -1,5 +1,6 @@
 import { DEFAULT_CHARACTER, characters, stageAlt } from '../../src/config/characters';
 import { DEFAULT_EMOTION, isEmotion } from '../../src/config/expressions';
+import { greetings } from '../../src/config/greetings';
 import { chatLimits } from '../../src/config/llm';
 import { startBackdrop } from '../lib/backdrop';
 import { resolveCharacter, saveCharacter } from '../lib/character-choice';
@@ -29,6 +30,9 @@ const clearButton = byId<HTMLButtonElement>('clear-history');
 // アカウントが分かるまで、どの履歴を読むか決まらないので null
 let account: { email: string; retention: Retention; history: HistoryStore } | null = null;
 let sending = false;
+// 1通目を送ったら消す話題の例と、答えを待っている「会話を残すか」のお知らせ
+let topicsItem: HTMLLIElement | null = null;
+let keepPrompt: HTMLLIElement | null = null;
 // タッチ端末では、入力欄にフォーカスがあるとキーボードが画面を押し上げ、表情の変化が見えなくなる
 const touchDevice = matchMedia('(pointer: coarse)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -94,16 +98,59 @@ const addMessage = (role: 'user' | 'assistant' | 'system', text: string): HTMLLI
   return li;
 };
 
-const addSystem = (text: string, extra?: HTMLElement) => {
+const addSystem = (text: string, extra?: HTMLElement): HTMLLIElement => {
   // 残高切れやエラーの案内を見落とさないように開く
   setMessagesOpen(true);
   const li = addMessage('system', text);
-  if (extra) li.append(' ', extra);
+  if (extra) {
+    li.append(' ', extra);
+    // ボタンを足すと高くなるので、もう一度下まで送る
+    scrollToBottom();
+  }
+  return li;
 };
 
+const actionButton = (text: string, onClick: () => void): HTMLButtonElement => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = text;
+  button.addEventListener('click', onClick);
+  return button;
+};
+
+// 押し間違いでクレジットを使わせないように、送らずに入力欄に入れるだけにする
+const showTopics = (topics: readonly string[]) => {
+  const li = document.createElement('li');
+  li.className = 'msg-actions';
+  li.append(
+    ...topics.map((topic) =>
+      actionButton(topic, () => {
+        input.value = topic;
+        updateCounter();
+        if (!touchDevice.matches) input.focus();
+      }),
+    ),
+  );
+  messagesEl.append(li);
+  topicsItem = li;
+  scrollToBottom();
+};
+
+// あいさつは表示だけで、履歴には保存しない。会話を消したあとは履歴が空なので、「初めて」の文面になる
 const renderHistory = () => {
   messagesEl.replaceChildren();
-  for (const m of account?.history.load() ?? []) addMessage(m.role, m.content);
+  topicsItem = null;
+  keepPrompt = null;
+  const messages = account?.history.load() ?? [];
+  for (const m of messages) addMessage(m.role, m.content);
+  const greeting = greetings[characterId];
+  if (messages.length === 0) {
+    addMessage('assistant', greeting.first);
+    showTopics(greeting.topics);
+  } else {
+    addMessage('assistant', greeting.returning);
+  }
   showLastEmotion();
 };
 
@@ -130,6 +177,37 @@ const setSending = (value: boolean) => {
   // 受信中に消すと、返答の保存で一部が戻るため
   clearButton.disabled = value;
   input.readOnly = value;
+};
+
+const KEEP_FAILED = 'このブラウザでは、設定を変えられませんでした。';
+
+const closeKeepPrompt = () => {
+  keepPrompt?.remove();
+  keepPrompt = null;
+};
+
+const answerKeepPrompt = (keep: boolean) => {
+  if (!account) return;
+  const ok = account.retention.setKeep(keep);
+  account.retention.markKeepAsked();
+  closeKeepPrompt();
+  keepStatus.textContent = ok ? '' : KEEP_FAILED;
+  if (!ok) addSystem(KEEP_FAILED);
+  syncKeepUi();
+};
+
+const askKeep = () => {
+  if (!account || account.retention.isKeep() || account.retention.wasKeepAsked()) return;
+  const actions = document.createElement('div');
+  actions.className = 'msg-actions';
+  actions.append(
+    actionButton('残す', () => answerKeepPrompt(true)),
+    actionButton('残さない', () => answerKeepPrompt(false)),
+  );
+  keepPrompt = addSystem(
+    'この端末に会話を残すと、次に開いたときも続きから話せます。共用の端末では、残さないでください。',
+    actions,
+  );
 };
 
 const httpErrorMessage = (status: number, error?: string): string => {
@@ -214,6 +292,8 @@ const send = async () => {
   setSending(true);
   // 折りたたんだままだと返答が読めないので、送るときは開く
   setMessagesOpen(true);
+  topicsItem?.remove();
+  topicsItem = null;
   // 送信ボタンを押しても入力欄のフォーカスが残るブラウザがあるので、明示的に外してキーボードを閉じる
   if (touchDevice.matches) input.blur();
   const userLi = addMessage('user', message);
@@ -255,10 +335,16 @@ const send = async () => {
     void expression.show(result.emotion ?? DEFAULT_EMOTION);
     replyLi.classList.remove('pending');
     // 別のタブでのログアウトやアカウントの切り替えのあとに、書き戻したり混ぜたりしない
+    let savedFirstReply = false;
     if (result.sig && (await isSameAccount(fetchMe, current.email))) {
+      const wasEmpty = current.history.load().length === 0;
       current.history.appendTurn(message, result.text, result.sig, result.emotion);
+      // 保存領域が使えないブラウザでは何も残らないので、保存できたことを読んで確かめる
+      savedFirstReply = wasEmpty && current.history.load().length > 0;
     }
     if (result.stopReason === 'refusal') addSystem('返答が途中で止まりました。クレジットは戻しています。');
+    // 会話の途中には割り込まないように、最初の返答のあとだけ聞く
+    if (savedFirstReply) askKeep();
   } finally {
     setSending(false);
     void refreshBalance();
@@ -305,7 +391,10 @@ const syncKeepUi = () => {
 
 keepInput.addEventListener('change', () => {
   const ok = account?.retention.setKeep(keepInput.checked) ?? false;
-  keepStatus.textContent = ok ? '' : 'このブラウザでは、設定を変えられませんでした。';
+  keepStatus.textContent = ok ? '' : KEEP_FAILED;
+  // メニューで選んだあとに、同じことを聞かない
+  account?.retention.markKeepAsked();
+  closeKeepPrompt();
   syncKeepUi();
 });
 
@@ -374,4 +463,6 @@ syncMotion();
 startBackdrop(byId('backdrop'));
 setupMenu();
 updateCounter();
+// タッチ端末には Ctrl キーがないので、送信のキー操作は案内しない
+if (touchDevice.matches) input.placeholder = 'AI に話しかける';
 void start();

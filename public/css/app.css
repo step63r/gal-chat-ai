@@ -474,6 +474,13 @@ body.chat-page {
   background: linear-gradient(to bottom, rgba(11, 11, 14, 0) 0, rgba(11, 11, 14, 0.82) 2.5rem, rgba(11, 11, 14, 0.9) 100%);
 }
 
+/* 話題の例が出ている間は、狭い画面でもあいさつの書き出しが切れないように、中身に合わせて高くする */
+.messages:has(> .msg-actions) {
+  height: auto;
+  min-height: 33dvh;
+  max-height: 60dvh;
+}
+
 /* display: flex が hidden 属性より優先されるので、打ち消す */
 .messages[hidden] {
   display: none;
@@ -546,6 +553,24 @@ body.chat-page {
   border: 1px dashed var(--line);
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* 会話の領域に出すボタンの並び（話題の例、会話を残すかの確認） */
+.msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.msg-system .msg-actions {
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+.msg-actions button {
+  padding: 0.3rem 0.75rem;
+  background: var(--surface);
+  font-size: 0.85rem;
 }
 
 /* 入力欄は下に固定する。高さは2行分で固定し、利用者が広げられないようにする */

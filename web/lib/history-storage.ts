@@ -23,6 +23,7 @@ export const createRetention = (
   // キャラで分ける前のキー。署名の形式が違うので送れない
   const legacyKey = `chat:v1:${account}`;
   const keepKey = `chat:keep:${account}`;
+  const keepAskedKey = `chat:keep-asked:${account}`;
 
   // 別のタブでの切り替えに従うため、値はキャッシュせず毎回読む
   const isKeep = (): boolean => {
@@ -60,6 +61,23 @@ export const createRetention = (
     /** createHistoryStore に渡す。保存先は操作のたびに選ぶ */
     storage,
     isKeep,
+
+    /** 会話を残すかを、このアカウントに聞き終えたか。読めない端末では設定も変えられないので、聞かない */
+    wasKeepAsked(): boolean {
+      try {
+        return local.getItem(keepAskedKey) !== null;
+      } catch {
+        return true;
+      }
+    },
+
+    markKeepAsked() {
+      try {
+        local.setItem(keepAskedKey, '1');
+      } catch {
+        // 覚えられなければ、次の機会にもう一度聞くことになる
+      }
+    },
 
     /** 切り替えて全キャラの履歴を移す。移せなければ何も変えずに false */
     setKeep(keep: boolean): boolean {
