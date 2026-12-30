@@ -10,6 +10,7 @@ import type { Emotion } from '../../src/config/expressions';
 import { saveCharacter } from '../lib/character-choice';
 import { byId } from '../lib/dom';
 import { sendFunnel } from '../lib/funnel';
+import { createVoiceButton, stopVoice } from '../lib/voice-player';
 
 // 登録の前の「見本の会話」。用意した文章を出すだけで、会話の API は呼ばない。
 // JS が動かないときは、HTML に書いた会話の例がそのまま残る
@@ -64,6 +65,7 @@ const showChoices = (turn: 0 | 1) => {
 };
 
 const say = (turn: 0 | 1, choice: DemoChoice) => {
+  stopVoice();
   const id = selected;
   sendFunnel('demo_start');
   preload(id);
@@ -71,7 +73,10 @@ const say = (turn: 0 | 1, choice: DemoChoice) => {
   log.append(bubble('あなた', 'msg-user', choice.user));
   const reply = () => {
     faceImage.src = imageSrc(id, choice.emotion);
-    log.append(bubble(`${characters[id].name}（見本）`, 'msg-assistant', choice.reply));
+    const item = bubble(`${characters[id].name}（見本）`, 'msg-assistant', choice.reply);
+    const voice = createVoiceButton(choice.reply, { onStart: () => sendFunnel('demo_voice') });
+    if (voice) item.append(voice);
+    log.append(item);
     if (turn === 0) {
       showChoices(1);
       return;
@@ -86,6 +91,7 @@ const say = (turn: 0 | 1, choice: DemoChoice) => {
 /** 相手を決めて、最初からやり直す */
 const select = (id: CharacterId) => {
   clearTimeout(timer);
+  stopVoice();
   selected = id;
   for (const [pickId, button] of picks) button.setAttribute('aria-pressed', String(pickId === id));
   face.className = `lp-face lp-face-${id}`;

@@ -281,7 +281,7 @@ npx wrangler d1 execute DB --remote --env production --command "SELECT COALESCE(
 どこで離れたか（直近14日。docs/design/m19-demo.md）：
 
 ```powershell
-npx wrangler d1 execute DB --remote --env production --command "SELECT day, source, SUM(CASE step WHEN 'lp_view' THEN count ELSE 0 END) AS lp_view, SUM(CASE step WHEN 'demo_start' THEN count ELSE 0 END) AS demo_start, SUM(CASE step WHEN 'demo_finish' THEN count ELSE 0 END) AS demo_finish, SUM(CASE step WHEN 'login_view' THEN count ELSE 0 END) AS login_view, SUM(CASE step WHEN 'link_requested' THEN count ELSE 0 END) AS link_requested, SUM(CASE step WHEN 'link_opened' THEN count ELSE 0 END) AS link_opened FROM funnel_daily WHERE day >= date('now', '+9 hours', '-13 days') GROUP BY day, source ORDER BY day DESC, source"
+npx wrangler d1 execute DB --remote --env production --command "SELECT day, source, SUM(CASE step WHEN 'lp_view' THEN count ELSE 0 END) AS lp_view, SUM(CASE step WHEN 'demo_start' THEN count ELSE 0 END) AS demo_start, SUM(CASE step WHEN 'demo_finish' THEN count ELSE 0 END) AS demo_finish, SUM(CASE step WHEN 'demo_voice' THEN count ELSE 0 END) AS demo_voice, SUM(CASE step WHEN 'login_view' THEN count ELSE 0 END) AS login_view, SUM(CASE step WHEN 'link_requested' THEN count ELSE 0 END) AS link_requested, SUM(CASE step WHEN 'link_opened' THEN count ELSE 0 END) AS link_opened FROM funnel_daily WHERE day >= date('now', '+9 hours', '-13 days') GROUP BY day, source ORDER BY day DESC, source"
 ```
 
 - 件数は `POST /api/funnel` で誰でも水増しできる。傾向を見るためだけに使う

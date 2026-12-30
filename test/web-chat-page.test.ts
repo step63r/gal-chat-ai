@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../src/config/characters';
 import { greetings } from '../src/config/greetings';
+import { VOICE_BUTTON_LABEL } from '../src/config/voice';
 
 // 会話画面（web/pages/chat.ts）を、最小限の DOM の代わりの上で動かす。
 // 直接 import すると、DOM の型がないテストの型チェックが画面のコードまで見て失敗するので、glob で読み込む
@@ -153,7 +154,9 @@ const openPage = async ({
   const idle = () => vi.waitFor(() => expect(input.readOnly).toBe(false));
   await vi.waitFor(() => expect(byId('logout').disabled).toBe(false));
 
-  const buttons = () => messages.find((el) => el.tag === 'button');
+  const isVoice = (el: FakeElement) => el.classList.contains('voice-button');
+  // 音声の再生ボタンは、話題の例や確認のボタンとは別に数える
+  const buttons = () => messages.find((el) => el.tag === 'button' && !isVoice(el));
   const button = (text: string) => buttons().find((b) => b.textContent === text);
 
   return {
@@ -162,6 +165,7 @@ const openPage = async ({
     input,
     byId,
     buttons: () => buttons().map((b) => b.textContent),
+    voiceButtons: () => messages.find(isVoice).map((b) => b.textContent),
     click: (text: string) => button(text)!.fire('click'),
     bodies: () => messages.find((el) => el.className === 'msg-body').map((el) => el.textContent),
     send: async (text: string) => {
@@ -240,6 +244,16 @@ describe('最初のひとこと', () => {
   it('タッチ端末では、入力欄にキー操作の案内を出さない', async () => {
     expect((await openPage({ touch: true })).input.placeholder).toBe('AI に話しかける');
     expect((await openPage()).input.placeholder).toContain('Ctrl + Enter');
+  });
+});
+
+describe('あいさつの音声', () => {
+  it('Natsuna のあいさつにだけ再生ボタンがあり、AI の返答には付かない', async () => {
+    const page = await openPage();
+    expect(page.voiceButtons()).toEqual([VOICE_BUTTON_LABEL]);
+    await page.send('やっほー');
+    expect(page.voiceButtons()).toEqual([VOICE_BUTTON_LABEL]);
+    expect((await openPage({ character: 'downer' })).voiceButtons()).toEqual([]);
   });
 });
 

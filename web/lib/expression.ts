@@ -117,6 +117,7 @@ export const createExpressionView = ({
       front = incoming;
     },
     speak: motion.speak,
+    speakFor: motion.speakFor,
     stopSpeaking: motion.stopSpeaking,
     /** 「動きを減らす」設定のときや、タブが裏にあるときに止める */
     setMotionEnabled(value: boolean) {

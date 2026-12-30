@@ -22,7 +22,7 @@
 ## 3. 離脱の記録
 
 - 表 `funnel_daily`（`day` は日本時間、`source`、`step`、`count`）。ユーザ ID、IP、Cookie、会話の内容は持たない
-- `POST /api/funnel` は画面の4つの step だけを受ける。`link_requested`（メールを実際に送ったとき）と `link_opened`（ログインできたとき）はサーバが数える
+- `POST /api/funnel` は画面の step だけを受ける（`demo_voice` は `docs/design/m21-voice.md`）。`link_requested`（メールを実際に送ったとき）と `link_opened`（ログインできたとき）はサーバが数える
 - 記録に失敗しても、リンクの送信とログインは止めない
 - 件数は誰でも水増しできるので、傾向を見ることだけに使う。集計の SQL は `docs/launch-runbook.md` 8.1
 - 回数の制限はしていない。大量に送られると Worker の呼び出しと D1 の書き込みが増える

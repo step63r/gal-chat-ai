@@ -10,6 +10,7 @@ import { createExpressionView } from '../lib/expression';
 import { type HistoryStore, createHistoryStore } from '../lib/history';
 import { type Retention, type StorageLike, accountKeyFor, createRetention, isSameAccount } from '../lib/history-storage';
 import { setupMenu } from '../lib/menu';
+import { createVoiceButton, stopVoice } from '../lib/voice-player';
 
 // 会話画面。返答もユーザの入力も、必ず textContent で描画する（HTML として解釈させない。付録B 14）。
 // 残高やエラーの案内は、キャラのセリフではなくシステムのメッセージとして出す（CLAUDE.md 6章）
@@ -137,8 +138,18 @@ const showTopics = (topics: readonly string[]) => {
   scrollToBottom();
 };
 
+const addGreeting = (text: string) => {
+  const voice = createVoiceButton(text, { onStart: expression.speakFor, onStop: expression.stopSpeaking });
+  const li = addMessage('assistant', text);
+  if (!voice) return;
+  li.append(voice);
+  // ボタンを足すと高くなるので、もう一度下まで送る
+  scrollToBottom();
+};
+
 // あいさつは表示だけで、履歴には保存しない。会話を消したあとは履歴が空なので、「初めて」の文面になる
 const renderHistory = () => {
+  stopVoice();
   messagesEl.replaceChildren();
   topicsItem = null;
   keepPrompt = null;
@@ -146,10 +157,10 @@ const renderHistory = () => {
   for (const m of messages) addMessage(m.role, m.content);
   const greeting = greetings[characterId];
   if (messages.length === 0) {
-    addMessage('assistant', greeting.first);
+    addGreeting(greeting.first);
     showTopics(greeting.topics);
   } else {
-    addMessage('assistant', greeting.returning);
+    addGreeting(greeting.returning);
   }
   showLastEmotion();
 };
@@ -291,6 +302,7 @@ const send = async () => {
     addSystem(httpErrorMessage(400, 'message_too_long'));
     return;
   }
+  stopVoice();
   setSending(true);
   // 折りたたんだままだと返答が読めないので、送るときは開く
   setMessagesOpen(true);

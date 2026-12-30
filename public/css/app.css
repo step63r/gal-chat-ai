@@ -559,6 +559,13 @@ body.chat-page {
   border-bottom-left-radius: 0.25rem;
 }
 
+.voice-button {
+  display: block;
+  margin-top: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+
 .msg-assistant.pending {
   color: var(--muted);
 }

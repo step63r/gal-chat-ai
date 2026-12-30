@@ -85,6 +85,11 @@ export const createFaceMotion = ({ setEyesClosed, setMouthMoved, random = Math.r
       speakUntil = Math.min(Math.max(now, speakUntil) + chars * t.speakMsPerChar, now + t.speakMaxTailMs);
       if (active && mouthTimer === undefined) stepMouth(true);
     },
+    /** 音声の長さが分かっているとき。上限（speakMaxTailMs）を使わず、その時間だけ口を動かす */
+    speakFor(ms: number) {
+      speakUntil = performance.now() + ms;
+      if (active && mouthTimer === undefined) stepMouth(true);
+    },
     stopSpeaking() {
       speakUntil = 0;
       restMouth();
