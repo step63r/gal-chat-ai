@@ -21,8 +21,8 @@ export interface Character {
   mediaPath: string;
   /** 画像を用意してある表情。ほかは neutral の画像で表示する */
   emotions: readonly Emotion[];
-  /** 目パチと口パクの部分画像があるか */
-  hasFaceParts: boolean;
+  /** 元の絵で口を開けている表情。口パクでは閉じた口を重ね、ほかの表情では開いた口を重ねる */
+  openMouth: readonly Emotion[];
 }
 
 export const characters: Record<CharacterId, Character> = {
@@ -32,7 +32,7 @@ export const characters: Record<CharacterId, Character> = {
     description: '明るくて面倒見のいい姉御肌のギャル。',
     mediaPath: '/media/characters/anego',
     emotions: EMOTIONS,
-    hasFaceParts: true,
+    openMouth: ['happy', 'laugh', 'surprised'],
   },
   downer: {
     name: 'Mio',
@@ -40,7 +40,7 @@ export const characters: Record<CharacterId, Character> = {
     description: 'テンション低めで、急かさず静かに聞いてくれるギャル。',
     mediaPath: '/media/characters/downer',
     emotions: EMOTIONS,
-    hasFaceParts: false,
+    openMouth: ['happy', 'surprised'],
   },
   honne: {
     name: 'Kaori',
@@ -48,7 +48,7 @@ export const characters: Record<CharacterId, Character> = {
     description: '毒舌だけど、本音で言ってくれるギャル。',
     mediaPath: '/media/characters/honne',
     emotions: EMOTIONS,
-    hasFaceParts: false,
+    openMouth: ['happy', 'laugh', 'pout'],
   },
 };
 

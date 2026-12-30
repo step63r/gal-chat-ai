@@ -3,7 +3,7 @@ import { CHARACTER_IDS, characters, stageAlt } from '../src/config/characters';
 import { EMOTIONS } from '../src/config/expressions';
 import { resolveCharacter, saveCharacter } from '../web/lib/character-choice';
 import { FADE_MS, createExpressionView } from '../web/lib/expression';
-import { FACE_PARTS } from '../web/lib/face-motion';
+import { faceParts } from '../web/lib/face-motion';
 import { createHistoryStore } from '../web/lib/history';
 import { createRetention } from '../web/lib/history-storage';
 
@@ -194,9 +194,10 @@ describe('立ち絵が1枚のキャラ', () => {
     await view.show('neutral');
     view.speak(50);
     await vi.advanceTimersByTimeAsync(FADE_MS + 10_000);
-    expect(requested).toEqual(['/media/characters/downer/neutral.webp']);
+    expect([...new Set(requested)].sort()).toEqual(
+      ['neutral.eyes-closed', 'neutral.mouth-open', 'neutral'].map((n) => `/media/characters/downer/${n}.webp`),
+    );
     expect(second.src).toBe('');
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -247,12 +248,12 @@ describe('表情差分のあるキャラ', () => {
 
 describe('キャラの画像', () => {
   it.each(CHARACTER_IDS)('%s の設定にある画像がすべてある', (id) => {
-    const { mediaPath, emotions, hasFaceParts } = characters[id];
+    const { mediaPath, emotions, openMouth } = characters[id];
     expect(emotions).toContain('neutral');
     for (const emotion of emotions) {
       expect(EMOTIONS).toContain(emotion);
-      const parts = hasFaceParts ? [`${emotion}.${FACE_PARTS[emotion].eyes}`, `${emotion}.${FACE_PARTS[emotion].mouth}`] : [];
-      for (const name of [emotion, ...parts]) expect(images).toContain(`../public${mediaPath}/${name}.webp`);
+      const { eyes, mouth } = faceParts(emotion, openMouth);
+      for (const name of [emotion, `${emotion}.${eyes}`, `${emotion}.${mouth}`]) expect(images).toContain(`../public${mediaPath}/${name}.webp`);
     }
   });
 });

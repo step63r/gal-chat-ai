@@ -1,6 +1,6 @@
 # マイルストーン14：目パチ・口パク・呼吸
 
-作成: 2026-12-26 / 状態: **8表情すべてで実装済み（方針はユーザが承認）。部分画像は仮の素材**
+作成: 2026-12-26 / 状態: **3人の8表情すべてで実装済み（方針はユーザが承認）。部分画像は仮の素材**
 
 Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。サーバ・プロンプト・API の費用には影響しない。
 
@@ -8,12 +8,15 @@ Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。
 
 - **目と口だけの部分画像を、立ち絵に重ねる。** 全体を差し替えると、画像ごとに違う前髪やチョーカーがまばたきのたびにちらつくため。目と口を別々に重ねられるので、組み合わせの分だけ画像が増えることもない
 - 部分画像は立ち絵と同じ 832×1216 の透過 WebP。立ち絵と同じ CSS で重なるので、位置の計算が要らない
-- 名前は `public/media/characters/anego/<表情>.<部分>.webp`。一覧は `web/lib/face-motion.ts` の `FACE_PARTS`。画像を読み込めないときは、その表情では動かさない
+- 名前は `public/media/characters/<ID>/<表情>.<部分>.webp`。名前は `web/lib/face-motion.ts` の `faceParts` が、キャラの `openMouth`（`src/config/characters.ts`）から決める。画像を読み込めないときは、その表情では動かさない
 
-| 表情 | 目 | 口 |
-|---|---|---|
-| `neutral` `embarrassed` `worried` `gentle` `pout`（元の絵は口を閉じている） | `eyes-closed` | `mouth-open` |
-| `happy` `laugh` `surprised`（元の絵は口を開けている） | `eyes-closed` | `mouth-closed` |
+目は全部の表情で `eyes-closed`。口は、元の絵で開けている表情には `mouth-closed`、閉じている表情には `mouth-open` を重ねる。元の絵の口の開き方はキャラごとに違う。
+
+| キャラ | 元の絵で口を開けている表情 |
+|---|---|
+| Natsuna | `happy` `laugh` `surprised` |
+| Mio | `happy` `surprised` |
+| Kaori | `happy` `laugh` `pout` |
 
 ## 2. 動き
 
@@ -26,11 +29,11 @@ Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。
 - 表情のフェード（0.3秒）の間は、目と口を隠す
 - 「動きを減らす」設定（`prefers-reduced-motion`）では全部止める。タブが裏にある間は、目パチと口パクを止める
 
-## 3. 仮の素材の作り方
+## 3. 仮の素材の作り方（Natsuna）
 
 元の表情画像から、目と口の周りを切り抜いて作った（16枚、合計約77KB）。境目はぼかし、肌の色の差は周りの肌の中央値の差で補正した。
 
-- 閉じた目：左は `assets/images/characters/anego/007`、右は `006`（どちらもウインク）。8表情で共通の絵
+- 閉じた目：左は `assets/images/characters/001_natsuna/007`、右は `006`（どちらもウインク）。8表情で共通の絵
   - `worried` は、涙の部分だけを切り抜かずに残し、元の絵の涙が見えるようにした
   - `embarrassed` は、頬の赤みを拾わないように、鼻筋の側の肌で色を合わせた
 - 口は、表情に合うものを選んだ（悲しい顔に笑った口を重ねないため）
@@ -40,12 +43,28 @@ Issue #6。返答の表示に合わせて、立ち絵の目と口を動かす。
 | `neutral` | `happy` |
 | `happy` `laugh` `surprised` | `neutral` |
 | `embarrassed` `gentle` | `surprised` |
-| `worried` | `assets/images/characters/anego/019`（不安そうな表情） |
-| `pout` | `assets/images/characters/anego/015`（不機嫌な表情） |
+| `worried` | `assets/images/characters/001_natsuna/019`（不安そうな表情） |
+| `pout` | `assets/images/characters/001_natsuna/015`（不機嫌な表情） |
 
 本番の素材に替えるときは、各表情の完成画像を元に目と口だけを描き直し、同じ名前・同じ大きさの透過 WebP で上書きする。
 
 ## 4. 表情を増やすとき
 
-1. `<表情>.<部分>.webp` を2枚置く
-2. `FACE_PARTS` に足す（足し忘れは型チェックで、画像があるかは `test/web-expression.test.ts` で見つかる）
+1. キャラごとに `<表情>.<部分>.webp` を2枚置く
+2. 元の絵で口を開けているなら `openMouth` に足す（画像があるかは `test/web-expression.test.ts` で見つかる）
+
+## 5. 仮の素材の作り方（Mio と Kaori、2026-12-30）
+
+方式は3章と同じで、切り抜きと色の補正（周りの肌の差の中央値）は `sharp` で行った。素材のフォルダは `assets/images/characters/002_mio`、`003_kaori`。
+
+- 閉じた目：両目を閉じた `000a`。8表情で共通の絵
+- 口：下の表の番号の絵
+
+| 表情 | Mio | Kaori |
+|---|---|---|
+| `neutral` | `016` | `001` |
+| `happy` | `000` | `000` |
+| `laugh` | `001` | `000` |
+| `surprised` | `000` | `001` |
+| `embarrassed` `worried` `gentle` | `016` | `001` |
+| `pout` | `016` | `024` |

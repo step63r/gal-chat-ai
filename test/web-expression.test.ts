@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHARACTER_IDS, characters } from '../src/config/characters';
+import { EMOTIONS } from '../src/config/expressions';
 import { FADE_MS, type StageImage, createExpressionView } from '../web/lib/expression';
-import { FACE_PARTS, createFaceMotion, faceMotionTiming } from '../web/lib/face-motion';
+import { createFaceMotion, faceMotionTiming, faceParts } from '../web/lib/face-motion';
 
 const t = faceMotionTiming;
 // 使うのは名前だけ
-const images = Object.keys(import.meta.glob('../public/media/characters/anego/*.webp', { query: '?raw', import: 'default', eager: true }));
+const images = Object.keys(import.meta.glob('../public/media/characters/*/*.webp', { query: '?raw', import: 'default', eager: true }));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -122,11 +124,15 @@ describe('目パチと口パクのタイミング', () => {
 });
 
 describe('部分画像', () => {
-  it.each(Object.entries(FACE_PARTS))('%s の目と口の画像がある', (emotion, parts) => {
-    for (const part of [parts.eyes, parts.mouth]) {
-      expect(images).toContain(`../public/media/characters/anego/${emotion}.${part}.webp`);
-    }
-  });
+  it.each(CHARACTER_IDS.flatMap((id) => EMOTIONS.map((emotion) => [id, emotion] as const)))(
+    '%s の %s の目と口の画像がある',
+    (id, emotion) => {
+      const parts = faceParts(emotion, characters[id].openMouth);
+      for (const part of [parts.eyes, parts.mouth]) {
+        expect(images).toContain(`../public/media/characters/${id}/${emotion}.${part}.webp`);
+      }
+    },
+  );
 });
 
 describe('表情の切り替え', () => {
@@ -207,6 +213,6 @@ describe('表情の切り替え', () => {
 
   it('使う画像をすべて先読みする', async () => {
     const { preloaded } = await setup();
-    expect(preloaded.map((s) => `../public${s}`).sort()).toEqual([...images].sort());
+    expect(preloaded.map((s) => `../public${s}`).sort()).toEqual(images.filter((i) => i.includes('/anego/')).sort());
   });
 });

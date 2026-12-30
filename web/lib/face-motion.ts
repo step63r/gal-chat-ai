@@ -3,20 +3,14 @@ import type { Emotion } from '../../src/config/expressions';
 // 立ち絵の目パチと口パクのタイミング。DOM を使わない形にして、テストできるようにする
 
 /**
- * 表情ごとの、目と口だけの部分画像（public/media/characters/anego/<表情>.<名前>.webp）。
+ * 表情ごとの、目と口だけの部分画像の名前（public/media/characters/<ID>/<表情>.<名前>.webp）。
  * 表情の画像は1枚ごとに髪や首元の絵が違い、全体を差し替えるとまばたきのたびにちらつくので、目と口だけを重ねる。
- * 口は、元の絵で閉じている表情には開いた口を、開いている表情には閉じた口を用意する
+ * 同じ表情でも口の開き方はキャラの絵ごとに違うので、元の絵で口を開けている表情を受け取る
  */
-export const FACE_PARTS: Record<Emotion, { eyes: string; mouth: string }> = {
-  neutral: { eyes: 'eyes-closed', mouth: 'mouth-open' },
-  happy: { eyes: 'eyes-closed', mouth: 'mouth-closed' },
-  laugh: { eyes: 'eyes-closed', mouth: 'mouth-closed' },
-  surprised: { eyes: 'eyes-closed', mouth: 'mouth-closed' },
-  embarrassed: { eyes: 'eyes-closed', mouth: 'mouth-open' },
-  worried: { eyes: 'eyes-closed', mouth: 'mouth-open' },
-  gentle: { eyes: 'eyes-closed', mouth: 'mouth-open' },
-  pout: { eyes: 'eyes-closed', mouth: 'mouth-open' },
-};
+export const faceParts = (emotion: Emotion, openMouth: readonly Emotion[]) => ({
+  eyes: 'eyes-closed',
+  mouth: openMouth.includes(emotion) ? 'mouth-closed' : 'mouth-open',
+});
 
 export const faceMotionTiming = {
   blinkIntervalMinMs: 3000,

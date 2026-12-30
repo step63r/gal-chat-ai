@@ -1,6 +1,6 @@
 import { type Character, DEFAULT_CHARACTER, characters } from '../../src/config/characters';
 import { DEFAULT_EMOTION, type Emotion } from '../../src/config/expressions';
-import { FACE_PARTS, createFaceMotion } from './face-motion';
+import { faceParts, createFaceMotion } from './face-motion';
 
 // 立ち絵の表情の切り替え。画像を2枚重ね、次の表情を上の層でフェードインする。
 // フェードの間は下の層を表示したままにするので、切り替えの途中でキャラが薄くならない。
@@ -24,7 +24,7 @@ export interface ExpressionViewOptions {
   mouth: StageImage;
   preload: (src: string) => void;
   /** 省略したら既定のキャラ */
-  character?: Pick<Character, 'mediaPath' | 'emotions' | 'hasFaceParts'>;
+  character?: Pick<Character, 'mediaPath' | 'emotions' | 'openMouth'>;
 }
 
 export const createExpressionView = ({
@@ -35,7 +35,7 @@ export const createExpressionView = ({
   preload,
   character = characters[DEFAULT_CHARACTER],
 }: ExpressionViewOptions) => {
-  const { mediaPath, emotions, hasFaceParts } = character;
+  const { mediaPath, emotions, openMouth } = character;
   const src = (name: string) => `${mediaPath}/${name}.webp`;
   let front = first;
   let back = second;
@@ -56,8 +56,7 @@ export const createExpressionView = ({
   const updateMotion = () => motion.setActive(motionEnabled && partsReady);
 
   const loadParts = async (emotion: Emotion) => {
-    if (!hasFaceParts) return;
-    const parts = FACE_PARTS[emotion];
+    const parts = faceParts(emotion, openMouth);
     const mine = ++partsSequence;
     eyes.src = src(`${emotion}.${parts.eyes}`);
     mouth.src = src(`${emotion}.${parts.mouth}`);
@@ -84,8 +83,7 @@ export const createExpressionView = ({
   // 最初の切り替えで画像の読み込みを待たないように、先読みする
   for (const emotion of emotions) {
     preload(src(emotion));
-    if (!hasFaceParts) continue;
-    const parts = FACE_PARTS[emotion];
+    const parts = faceParts(emotion, openMouth);
     for (const part of [parts.eyes, parts.mouth]) preload(src(`${emotion}.${part}`));
   }
   void loadParts(current);

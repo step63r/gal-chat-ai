@@ -6,7 +6,7 @@
 
 ## 1. 表情と画像
 
-| タグ | 元画像（`assets/images/characters/anego/`） | 使う場面 |
+| タグ | 元画像（`assets/images/characters/001_natsuna/`） | 使う場面 |
 |---|---|---|
 | `neutral` | 000 | 通常 |
 | `happy` | 001 | うれしい、応援 |
