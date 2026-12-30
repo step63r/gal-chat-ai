@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { createAdminRoute } from './admin/route';
 import { type AuthEnv, type AuthRouteDeps, createAuthRoute } from './auth/route';
 import { type AuthVariables, loadSession } from './auth/session';
 import { verifyTurnstile } from './auth/turnstile';
@@ -41,6 +42,7 @@ export const createApp = (deps: AppDeps = { getProvider: providerFromEnv }) => {
   app.route('/api/chat', createChatRoute(deps));
   app.route('/api/settings', createSettingsRoute());
   app.route('/api/funnel', createFunnelRoute());
+  app.route('/api/admin', createAdminRoute());
   app.route('/api/stripe', createStripeWebhookRoute());
   app.route('/api/billing', createBillingRoute({ getStripe: deps.getStripe ?? gatewayFromEnv }));
 

@@ -70,3 +70,12 @@ export const requireUser: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   if (!c.var.user) return c.json({ error: 'unauthorized' }, 401);
   await next();
 };
+
+/**
+ * 管理者だけを通す。role は loadSession が毎回 DB から読んだ値を使う。
+ * 未ログインと一般の利用者には、管理用の API があることを知らせないよう、存在しないパスと同じ 404 を返す
+ */
+export const requireAdmin: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
+  if (c.var.user?.role !== 'admin') return c.json({ error: 'not_found' }, 404);
+  await next();
+};

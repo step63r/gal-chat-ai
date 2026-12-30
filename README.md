@@ -12,6 +12,7 @@
 - 有効期限つきのクレジット（付与から6か月）と、追記専用の台帳
 - 不正利用とコストの対策：Turnstile、レート制限、日次予算のキルスイッチ、会話履歴の署名、プロンプト漏洩の検知
 - 公的な相談窓口の案内
+- 管理者用のダッシュボード（閲覧だけ。`/admin`）
 
 ## 技術構成
 
@@ -211,6 +212,7 @@ $env:REDTEAM_MODE = 'live'; npm run redteam; Remove-Item Env:REDTEAM_MODE
 | [docs/design/m15-characters.md](docs/design/m15-characters.md) | 役割の違う3人のキャラクター |
 | [docs/design/m16-landing-page.md](docs/design/m16-landing-page.md) | トップの紹介ページ（LP） |
 | [docs/design/m17-attribution.md](docs/design/m17-attribution.md) | 流入元の記録 |
+| [docs/design/m20-admin.md](docs/design/m20-admin.md) | 管理者用ダッシュボード |
 | [docs/launch-runbook.md](docs/launch-runbook.md) | 公開の手順書（本番の操作は運営者だけが行う） |
 
 ## License

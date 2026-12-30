@@ -1108,3 +1108,101 @@ body.chat-page {
 .lp-faq p {
   margin: 0.5rem 0 0;
 }
+
+/* 管理画面。表の列が多いので、このページだけ広げる。狭い画面では表だけを横に動かす */
+.admin-page main {
+  max-width: 1080px;
+}
+
+.admin-page h1 {
+  margin-bottom: 0;
+}
+
+.admin-page h1 + p {
+  margin-top: 0;
+}
+
+.admin-page section {
+  margin-top: 2rem;
+}
+
+.admin-page h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.admin-page section > p {
+  margin: 0.25rem 0;
+}
+
+.admin-page section > button {
+  margin-top: 0.75rem;
+}
+
+.warning {
+  color: var(--danger);
+}
+
+.period-nav {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+}
+
+.period-nav + section {
+  margin-top: 1rem;
+}
+
+.period-nav a {
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.period-nav a[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 0;
+}
+
+.data-table th {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.data-table .end {
+  text-align: right;
+}
+
+.data-table tfoot td {
+  font-weight: bold;
+}
+
+.badge {
+  margin-left: 0.5rem;
+  color: var(--danger);
+}
+
+#status a {
+  margin-left: 0.5rem;
+}

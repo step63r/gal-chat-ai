@@ -192,6 +192,21 @@ npx wrangler d1 execute DB --remote --env production --command "UPDATE users SET
 npx wrangler d1 execute DB --remote --env production --command "SELECT email, role FROM users WHERE role = 'admin'"
 ```
 
+管理者は、ログインした状態で `https://gal-chat.jp/admin` を開くと、管理画面を見られる（docs/design/m20-admin.md。メニューには載せていないので、ブックマークする）。
+
+自分のテスト用の一般アカウントは、管理画面の集計から除くように印を付ける（権限や課金には影響しない）。
+
+```powershell
+npx wrangler d1 execute DB --remote --env production --command "UPDATE users SET is_test = 1 WHERE email = '<テスト用のアドレス>'"
+```
+
+この機能を反映するときは、**先にマイグレーションを適用してからデプロイする**（逆の順だと、適用するまで管理画面が 500 になる）。
+
+```powershell
+npx wrangler d1 migrations apply DB --remote --env production
+npx wrangler deploy --env production
+```
+
 ### 7.2 通しの確認
 
 別のターミナルでログを見ながら行う。
@@ -240,6 +255,8 @@ npx wrangler d1 execute DB --remote --env production --command "SELECT b.user_id
 ```
 
 ### 8.1 流入元の集計
+
+ふだんの確認は、管理画面（`/admin`、7.1）で行う。以下の SQL は、管理画面にない切り口で調べるときに使う。
 
 X や広告に載せる URL には、流入元の目印を付ける（docs/design/m17-attribution.md）。
 
