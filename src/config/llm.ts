@@ -28,7 +28,7 @@ export const llmPricing = {
   outputPerMTok: 500_000,
   // 使用量が分からない往復（途中の切断・上流のエラー）に数える費用。入力の上限（約1万トークン）をすべて
   // キャッシュ書き込みの単価で、出力の上限 600 トークンを出力の単価で数えると約 1,600 なので、余裕を持たせた値
-  maxCostPerChatMicroUsd: 2_000,
+  maxCostPerChatMicroUsd: 2_500,
 } as const;
 
 export const chatLimits = {
